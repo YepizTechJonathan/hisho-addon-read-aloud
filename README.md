@@ -47,6 +47,7 @@ in `~/.local/state/hisho/read-aloud/read-aloud.log` ("voice behind").
   - `title_size` (int, default `2`)
   - `output` (str, optional)
   - `fallback_output` (str, optional)
+  - `quiet_while_playing` (str, optional)
   - `cpu_threads` (str, default `auto`)
   - `use_gpu` (str, default `auto`)
   - `low_priority` (bool, default `True`)
