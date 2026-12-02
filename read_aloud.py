@@ -507,7 +507,7 @@ def dashboard():
 
 def hisho_thread():
     """The Hisho thread (or the Hisho chat on the dashboard's Projects page) this turn runs in, or None. Its replies
-    are for the person, like a claude.ai thread's (Jonathan, 2026-12-01: the Hisho chat wasn't read aloud), though
+    are for the person, like a claude.ai thread's (the Hisho chat wasn't read aloud, 2026-12-01), though
     Hisho runs them as `claude -p`."""
     tid = os.environ.get("HISHO_THREAD", "")
     if not re.fullmatch(r"[a-z0-9]{10}", tid):

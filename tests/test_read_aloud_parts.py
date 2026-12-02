@@ -1452,7 +1452,7 @@ def test_a_hisho_chat_or_thread_reply_is_read_aloud_under_its_name(tmp_path, mon
     monkeypatch.setattr(ra, "LIVE", str(tmp_path / "live"))
     monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "sdk-cli")    # how Hisho runs a thread's turn (claude -p)
     (tmp_path / "abcde12345.json").write_text(json.dumps({"kind": "main"}))
-    (tmp_path / "fffff00000.json").write_text(json.dumps({"kind": "project", "project_title": "Transcribe-App",
+    (tmp_path / "fffff00000.json").write_text(json.dumps({"kind": "project", "project_title": "Web-App",
                                                           "title": "Dev checks"}))
     turn = {"session_id": "s9", "transcript_path": str(tmp_path / "none.jsonl"), "last_assistant_message": "Done, it passes."}
     monkeypatch.delenv("HISHO_THREAD", raising=False)
@@ -1464,4 +1464,4 @@ def test_a_hisho_chat_or_thread_reply_is_read_aloud_under_its_name(tmp_path, mon
     assert "Done, it passes." in json.dumps(sent[-1][1]["segments"])
     monkeypatch.setenv("HISHO_THREAD", "fffff00000")
     ra.forward("ha", turn)
-    assert sent[-1][1]["source"] == "Transcribe-App: Dev checks" and sent[-1][1]["url"].endswith("#/thread/fffff00000")
+    assert sent[-1][1]["source"] == "Web-App: Dev checks" and sent[-1][1]["url"].endswith("#/thread/fffff00000")
