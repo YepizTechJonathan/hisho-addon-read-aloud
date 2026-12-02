@@ -1442,3 +1442,26 @@ def test_without_pause_a_reply_starts_reading(tmp_path, monkeypatch):
     monkeypatch.setattr(ra, "start_worker", lambda: started.append(1))
     ra.enqueue({"source": "a", "segments": [{"s": "One."}]})
     assert started == [1]
+
+
+def test_a_hisho_chat_or_thread_reply_is_read_aloud_under_its_name(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(ra, "send", lambda host, item: sent.append((host, item)))
+    monkeypatch.setattr(ra, "HISHO_THREADS", str(tmp_path))
+    monkeypatch.setattr(ra, "dashboard", lambda: "https://kihon.example/")
+    monkeypatch.setattr(ra, "LIVE", str(tmp_path / "live"))
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "sdk-cli")    # how Hisho runs a thread's turn (claude -p)
+    (tmp_path / "abcde12345.json").write_text(json.dumps({"kind": "main"}))
+    (tmp_path / "fffff00000.json").write_text(json.dumps({"kind": "project", "project_title": "Transcribe-App",
+                                                          "title": "Dev checks"}))
+    turn = {"session_id": "s9", "transcript_path": str(tmp_path / "none.jsonl"), "last_assistant_message": "Done, it passes."}
+    monkeypatch.delenv("HISHO_THREAD", raising=False)
+    ra.forward("ha", turn)
+    assert sent == []                                          # a scripted claude -p that isn't a thread: silent
+    monkeypatch.setenv("HISHO_THREAD", "abcde12345")
+    ra.forward("ha", turn)
+    assert sent[-1][1]["source"] == "Hisho chat" and sent[-1][1]["url"] == "https://kihon.example/#/projects"
+    assert "Done, it passes." in json.dumps(sent[-1][1]["segments"])
+    monkeypatch.setenv("HISHO_THREAD", "fffff00000")
+    ra.forward("ha", turn)
+    assert sent[-1][1]["source"] == "Transcribe-App: Dev checks" and sent[-1][1]["url"].endswith("#/thread/fffff00000")

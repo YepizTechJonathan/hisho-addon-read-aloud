@@ -237,7 +237,7 @@ def forward(host, data):
     its own and gives up after a few seconds when the workstation is off. Only replies meant for
     the person: a claude.ai project thread, or a session typed into in a terminal; never Hisho's own
     scripted `claude -p` runs (rating mail, writing notes) on that machine."""
-    if not is_thread(data) and os.environ.get("CLAUDE_CODE_ENTRYPOINT") != "cli":
+    if not is_thread(data) and os.environ.get("CLAUDE_CODE_ENTRYPOINT") != "cli" and not hisho_thread():
         return
     if read_live(data):
         return
@@ -492,6 +492,35 @@ def name_thread(name, key=None):
     return True
 
 
+HISHO_THREADS = os.path.expanduser("~/.local/state/hisho/threads")
+
+
+def dashboard():
+    """Hisho's dashboard address (where a Hisho thread's link opens), as this machine's Hisho says it."""
+    try:
+        out = subprocess.run([os.path.expanduser("~/.local/bin/hisho"), "dashboard", "url"], capture_output=True,
+                             text=True, timeout=5).stdout.strip()
+    except Exception:
+        return ""
+    return out if out.startswith("http") else ""
+
+
+def hisho_thread():
+    """The Hisho thread (or the Hisho chat on the dashboard's Projects page) this turn runs in, or None. Its replies
+    are for the person, like a claude.ai thread's (Jonathan, 2026-12-01: the Hisho chat wasn't read aloud), though
+    Hisho runs them as `claude -p`."""
+    tid = os.environ.get("HISHO_THREAD", "")
+    if not re.fullmatch(r"[a-z0-9]{10}", tid):
+        return None
+    meta = read_json(os.path.join(HISHO_THREADS, tid + ".json")) or {}
+    if meta.get("kind") == "main":
+        url = dashboard()
+        return {"name": "Hisho chat", "key": "hisho-" + tid, "url": url and url + "#/projects"}
+    name = ": ".join(x for x in (meta.get("project_title"), meta.get("title")) if x) or "Hisho thread"
+    url = dashboard()
+    return {"name": name, "key": "hisho-" + tid, "url": url and url + "#/thread/" + tid}
+
+
 def thread(data):
     """Which thread a reply comes from: {"name", "key", "url"}.
 
@@ -501,6 +530,9 @@ def thread(data):
     typed in the reader or on the dashboard, the latest "Thread: <title>" line from the
     project's assistant, the desktop title, the thread's first message. The url opens the
     session on claude.ai."""
+    hisho = hisho_thread()
+    if hisho:
+        return hisho
     sid = data.get("session_id") or ""
     record = {}
     for path in glob.glob(f"{DESKTOP_SESSIONS}/*/*/local_*.json"):

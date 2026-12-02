@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0
+
+- Replies in the Hisho chat (the dashboard's Projects page) and in Hisho threads are read aloud too, named "Hisho chat" or after the thread's project and title, with a link to their page. Hisho runs them as scripted Claude Code turns, which were skipped before.
+
 ## 0.17.1
 
 - Quiet during karaoke also holds for 3 minutes after a song was last seen playing (the gap between songs, a busy or restarting Pi), so replies no longer slip in between songs.
