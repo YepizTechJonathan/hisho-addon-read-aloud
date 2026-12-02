@@ -1465,3 +1465,16 @@ def test_a_hisho_chat_or_thread_reply_is_read_aloud_under_its_name(tmp_path, mon
     monkeypatch.setenv("HISHO_THREAD", "fffff00000")
     ra.forward("ha", turn)
     assert sent[-1][1]["source"] == "Web-App: Dev checks" and sent[-1][1]["url"].endswith("#/thread/fffff00000")
+
+
+def test_a_hisho_thread_says_its_reply_from_a_unit_of_its_own(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(ra.subprocess, "Popen", lambda args, **kw: calls.append(args))
+    monkeypatch.setattr(ra, "karaoke_playing", lambda: False)
+    monkeypatch.setattr(ra, "STATE", str(tmp_path))
+    monkeypatch.setattr(ra, "HA_TARGET", str(tmp_path / "ha-target"))
+    monkeypatch.setattr(ra, "hisho_thread", lambda: {"name": "Hisho chat", "key": "hisho-x", "url": ""})
+    ra.send("ha,souko", {"segments": [{"s": "Done.", "nl": True}]})
+    assert calls[0][:5] == ["systemd-run", "--user", "--quiet", "--collect", "--"]
+    assert calls[0][5].endswith("/.local/bin/hisho") and calls[0][-1] == "Done."   # the turn's unit ends: say lives on
+    assert calls[1][0] == "systemd-run" and calls[1][5] == "sh"

@@ -318,13 +318,26 @@ def send(host, item):
             fd, path = tempfile.mkstemp(prefix="read-aloud-", suffix=".json")
             with os.fdopen(fd, "w") as f:
                 json.dump(item, f)
-            subprocess.Popen(args[:3] + [path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            own = ["systemd-run", "--user", "--quiet", "--collect", "--"] if hisho_thread() else []  # see below
+            subprocess.Popen(own + args[:3] + [path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, start_new_session=True)
+            continue
+        if target == "ha" and hisho_thread():
+            # A Hisho thread's turn runs in its own systemd unit, which stops (killing everything in it) the moment
+            # the turn ends: the reply was never said (2026-12-01). Say it from a unit of its own instead.
+            subprocess.Popen(["systemd-run", "--user", "--quiet", "--collect", "--", *outside(args), body],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
             continue
         proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 start_new_session=True)
         proc.stdin.write(body.encode())
         proc.stdin.close()
+
+
+def outside(args):
+    """A say command for a unit of its own: the full path of hisho (the user manager's PATH lacks ~/.local/bin)."""
+    return [os.path.expanduser("~/.local/bin/hisho"), *args[1:]] if args and args[0] == "hisho" else list(args)
 
 
 def ha_say(target, *extra):
