@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.3
+
+- A reply forwarded to Home Assistant goes a sentence at a time, in order (joined into one clip there), like the reader's own Home Assistant voice: a long reply sent whole stopped after its first part.
+
 ## 0.18.2
 
 - A reply forwarded to Home Assistant's read aloud speaker carries its thread's name, so speaker screens show whose reply it is (Hisho chat, a Hisho thread, a Claude thread).

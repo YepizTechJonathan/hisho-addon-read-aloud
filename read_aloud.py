@@ -304,37 +304,53 @@ def send(host, item):
     for target in host.split(","):
         if target == "ha" or target.endswith(":ha"):
             # Home Assistant's read aloud speaker (the Hisho integration's options; refused there while off);
-            # HOST:ha asks that machine's Hisho to say it, for one without Home Assistant's login
-            # the thread's name goes with it, so speaker screens show whose reply it is (as the reader's HA voice does)
-            args = ha_say(target, *(["--thread", item["source"]] if item.get("source") else []))
-            body = " ".join(s["s"] for s in segs)
+            # HOST:ha asks that machine's Hisho to say it, for one without Home Assistant's login. Sentence by
+            # sentence, in order, each but the last marked --more (Home Assistant joins them into one clip), as the
+            # reader's HA voice does: a long reply sent whole stopped after its first part (2026-12-01).
             os.makedirs(STATE, exist_ok=True)
             with open(HA_TARGET, "w") as f:
                 f.write(target)
-        else:
-            # "main|souko": the first workstation that answers reads it (one reader, never two)
-            hosts = [h for h in target.split("|") if h]
-            args = ["sh", "-c", " || ".join(
-                f"ssh -o BatchMode=yes -o ConnectTimeout=4 {shlex.quote(h)} '~/.local/bin/say-it --queue' < \"$0\""
-                for h in hosts) + "; rm -f \"$0\""]
             fd, path = tempfile.mkstemp(prefix="read-aloud-", suffix=".json")
             with os.fdopen(fd, "w") as f:
-                json.dump(item, f)
-            own = ["systemd-run", "--user", "--quiet", "--collect", "--"] if hisho_thread() else []  # see below
-            subprocess.Popen(own + args[:3] + [path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL, start_new_session=True)
-            continue
-        if target == "ha" and hisho_thread():
+                json.dump({"target": target, "source": item.get("source"), "segments": segs}, f)
             # A Hisho thread's turn runs in its own systemd unit, which stops (killing everything in it) the moment
-            # the turn ends: the reply was never said (2026-12-01). Say it from a unit of its own instead.
-            subprocess.Popen(["systemd-run", "--user", "--quiet", "--collect", "--", *outside(args), body],
-                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                             start_new_session=True)
+            # the turn ends: the reply was never said. Say it from a unit of its own there.
+            own = ["systemd-run", "--user", "--quiet", "--collect", "--"] if hisho_thread() else []
+            subprocess.Popen(own + [sys.executable, os.path.abspath(__file__), "ha-say", path], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             continue
-        proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                start_new_session=True)
-        proc.stdin.write(body.encode())
-        proc.stdin.close()
+        # "main|souko": the first workstation that answers reads it (one reader, never two)
+        hosts = [h for h in target.split("|") if h]
+        args = ["sh", "-c", " || ".join(
+            f"ssh -o BatchMode=yes -o ConnectTimeout=4 {shlex.quote(h)} '~/.local/bin/say-it --queue' < \"$0\""
+            for h in hosts) + "; rm -f \"$0\""]
+        fd, path = tempfile.mkstemp(prefix="read-aloud-", suffix=".json")
+        with os.fdopen(fd, "w") as f:
+            json.dump(item, f)
+        own = ["systemd-run", "--user", "--quiet", "--collect", "--"] if hisho_thread() else []  # as above
+        subprocess.Popen(own + args[:3] + [path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def ha_say_reply(path):
+    """Say a forwarded reply on Home Assistant, a sentence at a time in order (``send`` hands it over in a file)."""
+    try:
+        with open(path) as f:
+            item = json.load(f)
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    target, segs = item["target"], [s["s"] for s in item.get("segments") or [] if s.get("s", "").strip()]
+    info = ["--thread", item["source"]] if item.get("source") else []
+    for i, text in enumerate(segs):
+        more = ["--more"] if i < len(segs) - 1 else []
+        try:
+            subprocess.run(outside(ha_say(target, *more, *info)), input=text.encode(), stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=60)
+        except Exception:
+            pass
 
 
 def outside(args):
@@ -2077,6 +2093,8 @@ def main():
                 enqueue(item)
         except Exception:
             pass   # a hook never fails Claude
+    elif cmd == "ha-say" and len(sys.argv) > 2:   # send's own process: a forwarded reply, sentence by sentence
+        ha_say_reply(sys.argv[2])
     elif cmd == "hook":
         if os.path.exists(MUTE):
             return

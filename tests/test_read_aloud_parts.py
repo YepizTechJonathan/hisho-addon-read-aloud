@@ -1105,13 +1105,17 @@ def test_forward_to_ha_says_the_reply_through_hisho(tmp_path, monkeypatch):
     monkeypatch.setattr(ra, "NAMES", str(tmp_path / "names.json"))
     monkeypatch.setattr(ra, "STATE", str(tmp_path / "state"))
     monkeypatch.setattr(ra, "HA_TARGET", str(tmp_path / "state" / "ha-target"))
-    ra.forward("souko,ha,kihon:ha", _thread_turn(tmp_path, ["It is fixed."]))
-    assert [c.args[-1] for c in calls] == ["~/.local/bin/say-it --queue", "Fix the read aloud",
-                                           "~/.local/bin/hisho home-assistant say --thread 'Fix the read aloud'"]
-    # the thread's name goes along, so speaker screens show whose reply it is
-    assert calls[1].args == ["hisho", "home-assistant", "say", "--thread", "Fix the read aloud"]
-    assert calls[1].sent == b"It is fixed."
-    assert calls[2].args[-2] == "kihon" and calls[2].sent == b"It is fixed."
+    ra.forward("souko,ha,kihon:ha", _thread_turn(tmp_path, ["It is fixed. Tests pass."]))
+    assert calls[0].args[-1] == "~/.local/bin/say-it --queue"
+    assert [c.args[-2:] for c in calls[1:]] == [["ha-say", c.args[-1]] for c in calls[1:]] and len(calls) == 3
+    said = []
+    monkeypatch.setattr(ra.subprocess, "run", lambda args, **kw: said.append((args, kw["input"])))
+    for c in calls[1:]:
+        ra.ha_say_reply(c.args[-1])      # the reply, a sentence at a time, the last without --more
+    assert said[0] == ([os.path.expanduser("~/.local/bin/hisho"), "home-assistant", "say", "--more", "--thread",
+                        "Fix the read aloud"], b"It is fixed.")
+    assert said[1][0][-2:] == ["--thread", "Fix the read aloud"] and "--more" not in said[1][0] and said[1][1] == b"Tests pass."
+    assert said[2][0][:5] == ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4"] and "kihon" in said[2][0]
     assert open(ra.HA_TARGET).read() == "kihon:ha"          # repeat now asks Home Assistant
     calls.clear()
     assert ra.ha_repeat() and calls[0].args[-1] == "~/.local/bin/hisho home-assistant say --repeat"
@@ -1478,6 +1482,5 @@ def test_a_hisho_thread_says_its_reply_from_a_unit_of_its_own(tmp_path, monkeypa
     monkeypatch.setattr(ra, "HA_TARGET", str(tmp_path / "ha-target"))
     monkeypatch.setattr(ra, "hisho_thread", lambda: {"name": "Hisho chat", "key": "hisho-x", "url": ""})
     ra.send("ha,souko", {"segments": [{"s": "Done.", "nl": True}]})
-    assert calls[0][:5] == ["systemd-run", "--user", "--quiet", "--collect", "--"]
-    assert calls[0][5].endswith("/.local/bin/hisho") and calls[0][-1] == "Done."   # the turn's unit ends: say lives on
-    assert calls[1][0] == "systemd-run" and calls[1][5] == "sh"
+    assert calls[0][:5] == ["systemd-run", "--user", "--quiet", "--collect", "--"] and calls[0][-2] == "ha-say"
+    assert calls[1][0] == "systemd-run" and calls[1][5] == "sh"   # the turn's unit ends: saying lives on
