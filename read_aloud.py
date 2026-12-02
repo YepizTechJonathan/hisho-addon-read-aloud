@@ -305,7 +305,9 @@ def send(host, item):
         if target == "ha" or target.endswith(":ha"):
             # Home Assistant's read aloud speaker (the Hisho integration's options; refused there while off);
             # HOST:ha asks that machine's Hisho to say it, for one without Home Assistant's login
-            args, body = ha_say(target), " ".join(s["s"] for s in segs)
+            # the thread's name goes with it, so speaker screens show whose reply it is (as the reader's HA voice does)
+            args = ha_say(target, *(["--thread", item["source"]] if item.get("source") else []))
+            body = " ".join(s["s"] for s in segs)
             os.makedirs(STATE, exist_ok=True)
             with open(HA_TARGET, "w") as f:
                 f.write(target)

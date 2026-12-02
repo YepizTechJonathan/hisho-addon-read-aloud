@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.2
+
+- A reply forwarded to Home Assistant's read aloud speaker carries its thread's name, so speaker screens show whose reply it is (Hisho chat, a Hisho thread, a Claude thread).
+
 ## 0.18.1
 
 - A Hisho chat or thread reply is said from a systemd unit of its own: the turn's unit stopped as the turn ended and took the half-started say with it, so nothing was heard.

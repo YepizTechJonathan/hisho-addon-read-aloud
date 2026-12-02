@@ -1106,8 +1106,11 @@ def test_forward_to_ha_says_the_reply_through_hisho(tmp_path, monkeypatch):
     monkeypatch.setattr(ra, "STATE", str(tmp_path / "state"))
     monkeypatch.setattr(ra, "HA_TARGET", str(tmp_path / "state" / "ha-target"))
     ra.forward("souko,ha,kihon:ha", _thread_turn(tmp_path, ["It is fixed."]))
-    assert [c.args[-1] for c in calls] == ["~/.local/bin/say-it --queue", "say", "~/.local/bin/hisho home-assistant say"]
-    assert calls[1].args == ["hisho", "home-assistant", "say"] and calls[1].sent == b"It is fixed."
+    assert [c.args[-1] for c in calls] == ["~/.local/bin/say-it --queue", "Fix the read aloud",
+                                           "~/.local/bin/hisho home-assistant say --thread 'Fix the read aloud'"]
+    # the thread's name goes along, so speaker screens show whose reply it is
+    assert calls[1].args == ["hisho", "home-assistant", "say", "--thread", "Fix the read aloud"]
+    assert calls[1].sent == b"It is fixed."
     assert calls[2].args[-2] == "kihon" and calls[2].sent == b"It is fixed."
     assert open(ra.HA_TARGET).read() == "kihon:ha"          # repeat now asks Home Assistant
     calls.clear()
