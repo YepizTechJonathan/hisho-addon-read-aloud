@@ -1484,3 +1484,25 @@ def test_a_hisho_thread_says_its_reply_from_a_unit_of_its_own(tmp_path, monkeypa
     ra.send("ha,souko", {"segments": [{"s": "Done.", "nl": True}]})
     assert calls[0][:5] == ["systemd-run", "--user", "--quiet", "--collect", "--"] and calls[0][-2] == "ha-say"
     assert calls[1][0] == "systemd-run" and calls[1][5] == "sh"   # the turn's unit ends: saying lives on
+
+
+def test_in_her_style_rewrites_a_reply_into_her_japanese_with_one_mood(monkeypatch, tmp_path):
+    asked = []
+
+    def run(cmd, **kw):
+        asked.append(cmd)
+        return types.SimpleNamespace(stdout="[deadpan] さあね。バックアップは一時間前に終わったよ。\n[deadpan] 心配いらないって！\n")
+    monkeypatch.setattr(ra, "PERSONA", str(tmp_path / "persona.md"))
+    (tmp_path / "persona.md").write_text("Dry and teasing.", encoding="utf-8")
+    got = ra.in_her_style("Beats me. The backups finished an hour ago.", run=run)
+    assert [s["s"] for s in got] == ["[deadpan] さあね。", "[deadpan] バックアップは一時間前に終わったよ。",
+                                     "[deadpan] 心配いらないって！"]
+    assert asked[0][:4] == ["claude", "-p", "--model", "haiku"] and "Dry and teasing." in asked[0][4]
+
+
+def test_in_her_style_gives_up_quietly_so_the_reply_is_read_as_it_is():
+    def broken(cmd, **kw):
+        raise OSError("no claude here")
+    assert ra.in_her_style("Hello.", run=broken) is None
+    assert ra.in_her_style("Hello.", run=lambda cmd, **kw: types.SimpleNamespace(stdout="Sorry, I can't.")) is None
+    assert ra.DEFAULTS["japanese_style"] is False   # off unless asked for: replies read the way they always were

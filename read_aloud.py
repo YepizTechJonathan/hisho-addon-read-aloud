@@ -55,7 +55,7 @@ DEFAULTS = {"voice": "af_heart", "speed": 100, "opacity": 90, "auto_open": True,
             "key_mute": "SUPER + ALT + M", "key_reader": "SUPER + ALT + V", "key_open": "SUPER + ALT + O",
             "key_pause": "SUPER + ALT + P", "key_rename": "SUPER + ALT + N", "key_skip": "SUPER + ALT + J", "announce_thread": True, "auto_pause": True, "title_size": 2,
             "output": "", "fallback_output": "", "cpu_threads": "auto", "use_gpu": "auto", "low_priority": True,
-            "screen_hides_reader": True, "quiet_while_playing": ""}
+            "screen_hides_reader": True, "quiet_while_playing": "", "japanese_style": False}
 LAST_THREAD = os.path.join(STATE, "last-thread")
 HA_TARGET = os.path.join(STATE, "ha-target")
 LIVE = os.path.join(STATE, "live")   # one file per session whose posts are read as they are posted   # forward's last Home Assistant target: repeat asks it
@@ -332,6 +332,45 @@ def send(host, item):
                          stderr=subprocess.DEVNULL, start_new_session=True)
 
 
+PERSONA = os.path.expanduser("~/Hisho/System/Config/Voice persona.md")
+MOODS = ("happy", "deadpan", "annoyed", "serious")
+STYLE_PROMPT = """Rewrite this message as natural spoken Japanese, the way the character below would say it out loud to
+Jonathan: casual, her manner and her little habits, but every fact, name and number kept exact (nothing added or
+dropped). No markdown, lists or links: sentences only. Pick ONE mood for the whole message that fits it, one of
+[happy], [deadpan], [annoyed], [serious], and start every line with it. Answer with only the lines.
+
+The character:
+{persona}
+
+The message:
+{text}"""
+
+
+def in_her_style(text, run=subprocess.run):
+    """The reply as Hisho's Japanese voice would say it (setting "japanese_style", Jonathan 2026-12-03: the
+    machine translation read every message the same way; he wants her manner and moods). Claude rewrites the whole
+    reply at once into her Japanese with one mood tag per line; each sentence keeps the tag, since the voice is
+    asked a sentence at a time. None when Claude can't be asked: the reply is then read as it is."""
+    try:
+        persona = open(PERSONA, encoding="utf-8").read()
+    except OSError:
+        persona = "Hisho, a dry, teasing but caring assistant."
+    try:
+        got = run(["claude", "-p", "--model", "haiku", STYLE_PROMPT.format(persona=persona, text=text)],
+                  capture_output=True, text=True, timeout=90).stdout
+    except Exception:
+        return None
+    out, mood = [], "happy"
+    for line in (got or "").splitlines():
+        m = re.match(r"\s*\[(" + "|".join(MOODS) + r")\]\s*", line, re.I)
+        if m:
+            mood, line = m.group(1).lower(), line[m.end():]
+        for sentence in re.split(r"(?<=[。！？!?])\s*", line.strip()):
+            if re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", sentence):
+                out.append({"s": f"[{mood}] {sentence.strip()}", "nl": not out})
+    return out or None
+
+
 def ha_say_reply(path):
     """Say a forwarded reply on Home Assistant, a sentence at a time in order (``send`` hands it over in a file)."""
     try:
@@ -343,6 +382,8 @@ def ha_say_reply(path):
         except OSError:
             pass
     target, segs = item["target"], [s["s"] for s in item.get("segments") or [] if s.get("s", "").strip()]
+    if settings().get("japanese_style") and segs:
+        segs = [s["s"] for s in in_her_style(" ".join(segs)) or []] or segs
     info = ["--thread", item["source"]] if item.get("source") else []
     for i, text in enumerate(segs):
         more = ["--more"] if i < len(segs) - 1 else []

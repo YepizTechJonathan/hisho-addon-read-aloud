@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.0
+
+- Setting `japanese_style` (off by default): a reply forwarded to Home Assistant is first rewritten by Claude into natural spoken Japanese in the voice persona's manner, with one mood for the whole reply, so a Japanese voice reads it like her instead of a word-for-word translation. Turn it off to read replies as they are.
+
 ## 0.18.3
 
 - A reply forwarded to Home Assistant goes a sentence at a time, in order (joined into one clip there), like the reader's own Home Assistant voice: a long reply sent whole stopped after its first part.
