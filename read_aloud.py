@@ -336,8 +336,9 @@ PERSONA = os.path.expanduser("~/Hisho/System/Config/Voice persona.md")
 MOODS = ("happy", "deadpan", "annoyed", "serious")
 STYLE_PROMPT = """Rewrite this message as natural spoken Japanese, the way the character below would say it out loud to
 Jonathan: casual, her manner and her little habits, but every fact, name and number kept exact (nothing added or
-dropped). No markdown, lists or links: sentences only. Pick ONE mood for the whole message that fits it, one of
-[happy], [deadpan], [annoyed], [serious], and start every line with it. Answer with only the lines.
+dropped). No markdown, lists or links. Pick ONE mood for the whole message that fits it, one of [happy],
+[deadpan], [annoyed], [serious]. Write ONE Japanese sentence per line, as: [mood] the Japanese sentence ||| the
+same sentence in plain English. Answer with only the lines.
 
 The character:
 {persona}
@@ -350,7 +351,9 @@ def in_her_style(text, run=subprocess.run):
     """The reply as Hisho's Japanese voice would say it (setting "japanese_style", Jonathan 2026-12-03: the
     machine translation read every message the same way; he wants her manner and moods). Claude rewrites the whole
     reply at once into her Japanese with one mood tag per line; each sentence keeps the tag, since the voice is
-    asked a sentence at a time. None when Claude can't be asked: the reply is then read as it is."""
+    asked a sentence at a time. Its English rides along as ⟦...⟧ for the speaker screens' subtitles (Jonathan:
+    "hear it in Japanese, read it like subtitles", and see the Japanese to practise reading); the voice never
+    says it. None when Claude can't be asked: the reply is then read as it is."""
     try:
         persona = open(PERSONA, encoding="utf-8").read()
     except OSError:
@@ -365,9 +368,10 @@ def in_her_style(text, run=subprocess.run):
         m = re.match(r"\s*\[(" + "|".join(MOODS) + r")\]\s*", line, re.I)
         if m:
             mood, line = m.group(1).lower(), line[m.end():]
-        for sentence in re.split(r"(?<=[。！？!?])\s*", line.strip()):
-            if re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", sentence):
-                out.append({"s": f"[{mood}] {sentence.strip()}", "nl": not out})
+        ja, _, en = line.partition("|||")
+        ja, en = ja.strip(), " ".join(en.replace("⟦", "").replace("⟧", "").split())
+        if re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", ja):
+            out.append({"s": f"[{mood}] {ja}" + (f" ⟦{en}⟧" if en else ""), "nl": not out})
     return out or None
 
 

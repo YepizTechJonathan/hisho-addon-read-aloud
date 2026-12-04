@@ -1491,12 +1491,11 @@ def test_in_her_style_rewrites_a_reply_into_her_japanese_with_one_mood(monkeypat
 
     def run(cmd, **kw):
         asked.append(cmd)
-        return types.SimpleNamespace(stdout="[deadpan] さあね。バックアップは一時間前に終わったよ。\n[deadpan] 心配いらないって！\n")
+        return types.SimpleNamespace(stdout="[deadpan] さあね。 ||| Beats me.\n[deadpan] 心配いらないって！\n")
     monkeypatch.setattr(ra, "PERSONA", str(tmp_path / "persona.md"))
     (tmp_path / "persona.md").write_text("Dry and teasing.", encoding="utf-8")
     got = ra.in_her_style("Beats me. The backups finished an hour ago.", run=run)
-    assert [s["s"] for s in got] == ["[deadpan] さあね。", "[deadpan] バックアップは一時間前に終わったよ。",
-                                     "[deadpan] 心配いらないって！"]
+    assert [s["s"] for s in got] == ["[deadpan] さあね。 ⟦Beats me.⟧", "[deadpan] 心配いらないって！"]
     assert asked[0][:4] == ["claude", "-p", "--model", "haiku"] and "Dry and teasing." in asked[0][4]
 
 

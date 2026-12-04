@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.1
+
+- With `japanese_style`, each Japanese sentence carries its English as ⟦...⟧ for the speaker screens (subtitles under the Japanese); the voice never says it.
+
 ## 0.19.0
 
 - Setting `japanese_style` (off by default): a reply forwarded to Home Assistant is first rewritten by Claude into natural spoken Japanese in the voice persona's manner, with one mood for the whole reply, so a Japanese voice reads it like her instead of a word-for-word translation. Turn it off to read replies as they are.
