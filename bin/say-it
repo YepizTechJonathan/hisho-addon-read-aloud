@@ -3,7 +3,7 @@
 #   say-it "text"  /  cmd | say-it  /  say-it   (args, pipe, else selection or clipboard)
 #   say-it --repeat    read the last run again (all replies read back to back)
 #   say-it --stop      stop reading
-#   say-it --mute      mute/unmute Claude replies
+#   say-it --mute [on|off]  mute/unmute Claude replies (on/off sets it)
 #   say-it --toggle    close the reader window if open, else open it
 #   say-it --open-thread  open the thread being read on claude.ai (pauses reading)
 #   say-it --pause     pause, or resume from the start of the paused sentence
@@ -16,6 +16,9 @@
 #   say-it --status    muted / reading / installed / audio output, as JSON
 #   say-it --view      the reader itself (runs inside that window)
 #   say-it --queue     queue a reply sent from another machine (read_aloud.py forward, JSON on stdin)
+#   say-it --thread-url / --last-run   for another machine's keys (the thread's link; when the last run began)
+# A machine whose output is HOST:ha hands pause, skip, stop, repeat, mute, open and name to HOST's reader
+# when it has nothing playing itself (Kihon reads every forwarded reply on Home Assistant).
 # Running plain say-it while it's speaking stops the speech.
 S="$(dirname "$(readlink -f "$0")")/../read_aloud.py"
 
@@ -35,7 +38,7 @@ fi
 case "$1" in
   --repeat)  exec python3 "$S" repeat ;;
   --stop)    exec python3 "$S" stop ;;
-  --mute)    exec python3 "$S" mute ;;
+  --mute)    shift; exec python3 "$S" mute "$@" ;;
   --toggle)  exec python3 "$S" toggle ;;
   --open-thread) shift; exec python3 "$S" open-thread "$@" ;;
   --pause)   shift; exec python3 "$S" pause "$@" ;;
@@ -48,5 +51,7 @@ case "$1" in
   --status)  exec python3 "$S" status ;;
   --view)    exec python3 "$S" view ;;
   --queue)   exec python3 "$S" queue ;;
+  --thread-url) shift; exec python3 "$S" thread-url "$@" ;;
+  --last-run) exec python3 "$S" last-run ;;
   *)         exec python3 "$S" say "$@" ;;
 esac

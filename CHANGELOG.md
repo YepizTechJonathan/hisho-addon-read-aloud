@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.0
+
+- Keys and buttons work again on replies read on Home Assistant from Kihon (`forward ha`): those replies go through Kihon's own reader (a sentence at a time, as a workstation's `output: ha` does) instead of straight to Home Assistant, so pause, skip, stop and repeat have something to act on; a workstation with `output: HOST:ha` hands its keys to HOST's reader when it has nothing playing itself (mute and pause are kept the same on both).
+- The reader runs without the voice venv when Home Assistant makes the speech (Kihon has none).
+
 ## 0.19.2
 
 - `japanese_style` is "auto" by default: replies are rewritten into Japanese only while Hisho's live voice speaks Japanese (switching to an English voice kept getting Japanese text).

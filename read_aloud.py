@@ -314,7 +314,7 @@ def send(host, item):
             fd, path = tempfile.mkstemp(prefix="read-aloud-", suffix=".json")
             with os.fdopen(fd, "w") as f:
                 json.dump({"target": target, "source": item.get("source"), "thread": item.get("thread"),
-                           "segments": segs}, f)
+                           "url": item.get("url"), "asked": item.get("asked"), "segments": segs}, f)
             # A Hisho thread's turn runs in its own systemd unit, which stops (killing everything in it) the moment
             # the turn ends: the reply was never said. Say it from a unit of its own there.
             own = ["systemd-run", "--user", "--quiet", "--collect", "--"] if hisho_thread() else []
@@ -397,7 +397,10 @@ def in_her_style(text, run=subprocess.run):
 
 
 def ha_say_reply(path):
-    """Say a forwarded reply on Home Assistant, a sentence at a time in order (``send`` hands it over in a file)."""
+    """Say a forwarded reply on Home Assistant (``send`` hands it over in a file). "ha" (this machine's own Home
+    Assistant login, as on Kihon): queued for this machine's reader, which sends it there a sentence at a time, so
+    pause, skip, stop and repeat work on it (and from a workstation's keys, which relay here: replies sent straight
+    to Home Assistant had none of them, 2026-12-05). "HOST:ha": sent through HOST's Hisho, in order."""
     try:
         with open(path) as f:
             item = json.load(f)
@@ -406,9 +409,15 @@ def ha_say_reply(path):
             os.remove(path)
         except OSError:
             pass
-    target, segs = item["target"], [s["s"] for s in item.get("segments") or [] if s.get("s", "").strip()]
+    target = item["target"]
+    segs = [s for s in item.get("segments") or [] if isinstance(s, dict) and s.get("s", "").strip()]
     if segs and wants_japanese_style():
-        segs = [s["s"] for s in in_her_style(" ".join(segs)) or []] or segs
+        segs = in_her_style(" ".join(s["s"] for s in segs)) or segs
+    if target == "ha":
+        if segs and not os.path.exists(MUTE):
+            enqueue({k: item[k] for k in ("source", "thread", "url", "asked") if item.get(k)} | {"segments": segs})
+        return
+    segs = [s["s"] for s in segs]
     info = ["--thread", item["source"]] if item.get("source") else []
     # One reply at a time: replies from two threads at once each ran their own sentences in, and Home Assistant
     # joined them into one mixed-up clip (2026-12-04). The lock holds the next reply until this one is all sent.
@@ -701,7 +710,8 @@ def enqueue(item):
 def start_worker():
     # Start a worker; if one is already reading it just exits and the
     # running one picks this up after the current text.
-    subprocess.Popen([PY, os.path.abspath(__file__), "worker"],
+    # no voice venv (Kihon, whose reader only hands sentences to Home Assistant): this Python is enough
+    subprocess.Popen([PY if os.path.exists(PY) else sys.executable, os.path.abspath(__file__), "worker"],
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True)
 
@@ -1034,6 +1044,43 @@ def ha_output(conf):
     """The output setting names Home Assistant's read aloud speaker ("ha", or "HOST:ha" through HOST's Hisho)."""
     out = conf.get("output") or ""
     return out if out == "ha" or out.endswith(":ha") else ""
+
+
+def reads_on_ha(conf=None):
+    """Where this machine's reader plays when it is Home Assistant: the output setting, else "ha" when this machine
+    forwards its replies to its own Home Assistant login (Kihon's `forward ha`), which its reader then sends."""
+    out = ha_output(settings() if conf is None else conf)
+    if out:
+        return out
+    try:
+        return "ha" if open(HA_TARGET).read().strip() == "ha" else ""
+    except OSError:
+        return ""
+
+
+def relay_host(conf=None):
+    """The machine whose reader has the replies when this one has none playing: HOST of an output "HOST:ha" (Kihon,
+    which reads every forwarded reply on Home Assistant), so this machine's keys and buttons work on those too."""
+    out = ha_output(settings() if conf is None else conf)
+    return out[:-3] if out.endswith(":ha") else ""
+
+
+def relay(*args):
+    """Run say-it ARGS on relay_host(): what it printed, or None when there is no such machine, it can't be reached
+    or the command failed there."""
+    host = relay_host()
+    if not host:
+        return None
+    try:
+        res = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", host,
+                              " ".join(["~/.local/bin/say-it", *map(shlex.quote, args)])],
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if res.returncode:
+        return None
+    log(f"relayed to {host}: {' '.join(args)}")
+    return res.stdout.strip()
 
 
 HA_AHEAD = 8    # sentences queued in Home Assistant ahead of the one playing (made and joined while it plays)
@@ -1456,10 +1503,11 @@ def worker():
     signal.signal(signal.SIGTERM, on_term)
 
     import queue, threading  # noqa: F811
-    import numpy as np
     conf = settings()
     voice, speed = conf["voice"], int(conf["speed"]) / 100
-    on_ha = ha_output(conf)   # the voice is made and played by Home Assistant: no engine here
+    on_ha = reads_on_ha(conf)   # the voice is made and played by Home Assistant: no engine here
+    if not on_ha:
+        import numpy as np
     kokoro = None if on_ha else voice_engine(conf)
     try:
         os.remove(PAUSED)  # a new run never starts paused
@@ -1835,18 +1883,30 @@ def caller():
     return f"command line (from {' < '.join(names) or '?'})"
 
 
+def thread_url(source=None):
+    """The link of the thread being read, else the last one read; opening it pauses reading (auto_pause) when
+    a source (who opens it) is given."""
+    now = read_json(NOW) or {}
+    url = now.get("url") or next((i.get("url") for i in reversed(run_items()) if i.get("url")), "")
+    if url and source and settings().get("auto_pause", True) and worker_pid() and not os.path.exists(PAUSED):
+        pause(f"opening the thread ({source})")
+    return url
+
+
 def open_thread(source=None):
     """Open the thread being read (else the last one read) on claude.ai, in ONE window: the
     same thread already open is only brought forward; another thread's window is closed
-    first. Opening pauses reading (auto_pause), so the reply waits while it is looked at."""
+    first. Opening pauses reading (auto_pause), so the reply waits while it is looked at.
+    Nothing read here: the one relay_host() is reading (it pauses there)."""
     source = source or caller()
-    now = read_json(NOW) or {}
-    url = now.get("url") or next((i.get("url") for i in reversed(run_items()) if i.get("url")), "")
+    url = ""
+    if not worker_pid():
+        got = relay("--thread-url", source) or ""
+        url = got if got.startswith("http") else ""
+    url = url or thread_url(source)
     if not url:
         notify("This reply has no thread to open")
         return False
-    if settings().get("auto_pause", True) and worker_pid() and not os.path.exists(PAUSED):
-        pause(f"opening the thread ({source})")
     win = read_json(THREAD_WINDOW) or {}
     live = {c["address"]: c for c in clients()}
     if win.get("address") in live:
@@ -2214,12 +2274,31 @@ def main():
     elif cmd == "thread-window":
         thread_window(sys.argv[2], set(json.loads(sys.argv[3])))
     elif cmd == "skip":
-        skip(" ".join(sys.argv[2:]) or None)
+        source = " ".join(sys.argv[2:]) or caller()
+        if not worker_pid() and relay("--skip", source) is not None:
+            return   # the reply was being read there (relay_host)
+        sys.exit(0 if skip(source) else 1)
     elif cmd == "pause":
-        print(pause(" ".join(sys.argv[2:]) or caller()))
+        source = " ".join(sys.argv[2:]) or caller()
+        if not worker_pid() and (got := relay("--pause", source)) in ("paused", "resumed"):
+            if (got == "paused") != os.path.exists(PAUSED):
+                pause(source)   # this machine follows, so its own replies wait (or go on) too
+            print(got)
+            return
+        print(pause(source))
+    elif cmd == "thread-url":   # for another machine's open-thread key: the link, pausing here (auto_pause)
+        print(thread_url(" ".join(sys.argv[2:]) or caller()))
+    elif cmd == "last-run":     # when this machine last started a run, for another machine's repeat key
+        try:
+            print(int(os.path.getmtime(RUN)))
+        except OSError:
+            print(0)
     elif cmd == "rename":
         request_rename()
     elif cmd == "name-thread":
+        if not worker_pid() and relay("--name-thread", " ".join(sys.argv[2:])) == "named":
+            print("named")
+            return
         ok = name_thread(" ".join(sys.argv[2:]))
         print("named" if ok else "no thread being read, or no name given")
         sys.exit(0 if ok else 1)
@@ -2241,17 +2320,29 @@ def main():
         print(f"voice: {voice_status()} ({cal['cpu']})")   # says plainly when the computer is too slow
     elif cmd == "stop":
         stop()
+        relay("--stop")   # and what relay_host() reads
     elif cmd == "repeat":
-        if not ha_output(settings()) and ha_repeat():
+        if not reads_on_ha() and ha_repeat():
             sys.exit(0)
+        if relay_host() and not worker_pid():   # the newer run of the two: relay_host()'s or this machine's
+            try:
+                here = os.path.getmtime(RUN)
+            except OSError:
+                here = 0
+            there = relay("--last-run") or ""
+            if there.isdigit() and int(there) > here and relay("--repeat") is not None:
+                return
         stop("repeat")
         items = run_items()
         for item in items:
             enqueue(item)
         if not items:
             notify("Nothing to repeat yet")
-    elif cmd == "mute":
-        if os.path.exists(MUTE):
+    elif cmd == "mute":   # toggles; "on" / "off" sets it (how a workstation keeps relay_host() the same)
+        want = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] in ("on", "off") else None
+        if want == ("on" if os.path.exists(MUTE) else "off"):
+            pass
+        elif os.path.exists(MUTE):
             os.remove(MUTE)
             notify("Claude replies: reading aloud ON")
         else:
@@ -2259,6 +2350,8 @@ def main():
             open(MUTE, "w").close()
             stop("mute")
             notify("Claude replies: muted")
+        if want is None:
+            relay("--mute", "on" if os.path.exists(MUTE) else "off")
     elif cmd == "say":
         if stop("read-selection key"):
             return  # it was reading: the key stops it

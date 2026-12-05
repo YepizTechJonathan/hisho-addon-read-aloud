@@ -1109,17 +1109,19 @@ def test_forward_to_ha_says_the_reply_through_hisho(tmp_path, monkeypatch):
     ra.forward("souko,ha,kihon:ha", _thread_turn(tmp_path, ["It is fixed. Tests pass."]))
     assert calls[0].args[-1] == "~/.local/bin/say-it --queue"
     assert [c.args[-2:] for c in calls[1:]] == [["ha-say", c.args[-1]] for c in calls[1:]] and len(calls) == 3
-    said = []
+    said, queued = [], []
     monkeypatch.setattr(ra.subprocess, "run", lambda args, **kw: said.append((args, kw["input"])))
+    monkeypatch.setattr(ra, "enqueue", queued.append)
+    monkeypatch.setattr(ra, "MUTE", str(tmp_path / "state" / "muted"))
     for c in calls[1:]:
-        ra.ha_say_reply(c.args[-1])      # the reply, a sentence at a time, the last without --more
-    # a new thread is announced first, as the reader does; the same thread again (kihon:ha) is not
-    assert said[0] == ([os.path.expanduser("~/.local/bin/hisho"), "home-assistant", "say", "--more", "--thread",
-                        "Fix the read aloud"], b"From: Fix the read aloud.")
-    assert said[1][1] == b"It is fixed." and "--more" in said[1][0]
-    assert said[2][0][-2:] == ["--thread", "Fix the read aloud"] and "--more" not in said[2][0] and said[2][1] == b"Tests pass."
-    assert [s[1] for s in said[3:]] == [b"It is fixed.", b"Tests pass."]
-    assert said[3][0][:5] == ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4"] and "kihon" in said[3][0]
+        ra.ha_say_reply(c.args[-1])
+    # "ha": this machine's own reader sends it (so pause, skip, stop and repeat work), "From:" added there
+    assert [q["segments"] for q in queued] == [[{"s": "It is fixed.", "nl": True}, {"s": "Tests pass.", "nl": False}]]
+    assert queued[0]["source"] == "Fix the read aloud" and queued[0]["thread"]
+    # "HOST:ha": a sentence at a time through HOST's Hisho, a new thread announced first, the last without --more
+    assert [s[1] for s in said] == [b"From: Fix the read aloud.", b"It is fixed.", b"Tests pass."]
+    assert said[0][0][:5] == ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4"] and "kihon" in said[0][0]
+    assert "--more" in said[1][0][-1] and "--more" not in said[2][0][-1]
     assert open(ra.HA_TARGET).read() == "kihon:ha"          # repeat now asks Home Assistant
     calls.clear()
     assert ra.ha_repeat() and calls[0].args[-1] == "~/.local/bin/hisho home-assistant say --repeat"
@@ -1517,3 +1519,28 @@ def test_japanese_style_follows_the_live_voice_unless_set():
     assert ra.wants_japanese_style({"japanese_style": False}, voice_check=lambda: True) is False
     assert ra.wants_japanese_style({"japanese_style": True}, voice_check=lambda: False) is True
     assert ra.japanese_voice(run=lambda *a, **k: types.SimpleNamespace(stdout="True\n")) is True
+
+
+def test_keys_with_nothing_playing_here_work_on_the_machine_that_reads(tmp_path, monkeypatch):
+    """A workstation whose output is HOST:ha hands its keys to HOST's reader when it has nothing playing itself
+    (Kihon reads every forwarded reply on Home Assistant; the keys did nothing, 2026-12-05)."""
+    monkeypatch.setattr(ra, "settings", lambda: {**ra.DEFAULTS, "output": "kihon:ha"})
+    monkeypatch.setattr(ra, "STATE", str(tmp_path))
+    monkeypatch.setattr(ra, "PAUSED", str(tmp_path / "paused"))
+    monkeypatch.setattr(ra, "worker_pid", lambda: None)
+    monkeypatch.setattr(ra, "notify", lambda *a, **k: None)
+    ran = []
+
+    def run(args, **kw):
+        ran.append(args)
+        return subprocess.CompletedProcess(args, 0, "paused\n", "")
+    monkeypatch.setattr(ra.subprocess, "run", run)
+    monkeypatch.setattr(ra.sys, "argv", ["read_aloud.py", "pause", "Super+Alt+P key"])
+    ra.main()
+    assert ran[0][:6] == ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "kihon"]
+    assert ran[0][6] == "~/.local/bin/say-it --pause 'Super+Alt+P key'"
+    assert os.path.exists(ra.PAUSED)   # this machine follows: its own replies wait too
+    # the reading machine itself (no output set, its replies forwarded to "ha") reads on Home Assistant
+    monkeypatch.setattr(ra, "HA_TARGET", str(tmp_path / "ha-target"))
+    open(ra.HA_TARGET, "w").write("ha")
+    assert ra.reads_on_ha({**ra.DEFAULTS}) == "ha" and ra.relay_host({**ra.DEFAULTS}) == ""

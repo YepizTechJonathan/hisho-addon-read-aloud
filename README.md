@@ -104,6 +104,12 @@ The installer adds the local versions of both hooks (`hook` and `post`) on the w
 With `output: ha` (or `HOST:ha`, through that machine's Hisho) the reader stays on the workstation (window, queue,
 keys) and each sentence plays on Home Assistant's read aloud speaker, set in the Hisho integration's options.
 
+`forward ha` instead reads the replies on Home Assistant's read aloud speaker from that machine itself (Kihon): its
+own reader (no window, no voice venv needed) sends them a sentence at a time, so pause, skip, stop and repeat work on
+them. A workstation whose output is `HOST:ha` hands its keys (pause, skip, stop, repeat, mute, open, name) to HOST's
+reader whenever it has nothing playing itself, over ssh to HOST's `~/.local/bin/say-it` (link it to `bin/say-it`
+there). Its dashboard buttons do the same while it is on.
+
 ## Settings
 
 On its page or in `~/Hisho/System/Config/Addons/read-aloud.yaml`: the Kokoro voice, speed, the
