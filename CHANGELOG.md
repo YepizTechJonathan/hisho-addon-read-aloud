@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.2
+
+- The buttons that run on Hisho's Core machine say `runs_on: core` (YAML read `on:` as true, so they still went to the sleeping workstation).
+
 ## 0.20.1
 
 - No personal names or home addresses in the add-on (the store pin refused it, so the store stayed on 0.15.0).

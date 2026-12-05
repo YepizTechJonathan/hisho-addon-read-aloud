@@ -13,7 +13,7 @@
 name: read-aloud
 title: Read aloud
 description: Claude's replies read aloud on your workstation, with a reader window that follows along.
-version: 0.20.1
+version: 0.20.2
 you_need:
   - "Nothing beyond Hisho on the workstation: Claude Code, PipeWire and about 600 MB of disk for the local voice"
   - "Optional: Hyprland (Omarchy) for the keys and the reader window"
@@ -75,39 +75,39 @@ requires:
 services: []
 checks: []
 
-# Buttons marked on: core run on Hisho's Core machine (Kihon), where forwarded replies are read on Home Assistant
+# Buttons marked runs_on: core run on Hisho's Core machine (Kihon), where forwarded replies are read on Home Assistant
 # (read_aloud.py forward ha); say-it there hands nothing to anyone. The others act on the workstation's reader window.
 actions:
   repeat:
     label: Repeat last run
-    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    runs_on: core                  # where the replies are read (Kihon), even while the workstation sleeps
     run: ~/.local/bin/say-it --repeat
     confirm: false
   stop:
     label: Stop reading
-    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    runs_on: core                  # where the replies are read (Kihon), even while the workstation sleeps
     run: ~/.local/bin/say-it --stop
     confirm: false
   mute:
     label: Mute / unmute
-    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    runs_on: core                  # where the replies are read (Kihon), even while the workstation sleeps
     run: ~/.local/bin/say-it --mute
     confirm: false
   skip:
     label: Skip to the next reply
-    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    runs_on: core                  # where the replies are read (Kihon), even while the workstation sleeps
     run: ~/.local/bin/say-it --skip dashboard
     confirm: false
   pause:
     label: Pause / resume
-    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    runs_on: core                  # where the replies are read (Kihon), even while the workstation sleeps
     run: ~/.local/bin/say-it --pause dashboard
     confirm: false
   name-thread:
     label: Name the thread being read
     params: [name]
     text: [name]                   # as on your Threads tab; wins over everything else
-    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    runs_on: core                  # where the replies are read (Kihon), even while the workstation sleeps
     run: ~/.local/bin/say-it --name-thread {name}
     confirm: false
   open-thread:
@@ -116,7 +116,7 @@ actions:
     confirm: false
   test:
     label: Test voice
-    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    runs_on: core                  # where the replies are read (Kihon), even while the workstation sleeps
     run: ~/.local/bin/say-it --test
     confirm: false
   opacity:
@@ -126,7 +126,7 @@ actions:
     confirm: false
   status:
     label: Status
-    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    runs_on: core                  # where the replies are read (Kihon), even while the workstation sleeps
     run: ~/.local/bin/say-it --status
     confirm: false
 
