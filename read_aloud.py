@@ -710,8 +710,11 @@ def enqueue(item):
 def start_worker():
     # Start a worker; if one is already reading it just exits and the
     # running one picks this up after the current text.
-    # no voice venv (Kihon, whose reader only hands sentences to Home Assistant): this Python is enough
-    subprocess.Popen([PY if os.path.exists(PY) else sys.executable, os.path.abspath(__file__), "worker"],
+    # no voice venv (Kihon, whose reader only hands sentences to Home Assistant): this Python is enough. There, in a
+    # unit of its own: started from a thread's turn it lived in that turn's unit and died with it, mid-reply.
+    own = (["systemd-run", "--user", "--quiet", "--collect", "--"]
+           if reads_on_ha() == "ha" and shutil.which("systemd-run") else [])
+    subprocess.Popen(own + [PY if os.path.exists(PY) else sys.executable, os.path.abspath(__file__), "worker"],
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True)
 

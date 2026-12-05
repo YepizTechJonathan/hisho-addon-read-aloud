@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.3
+
+- On Kihon the reader runs in a systemd unit of its own: started from a thread's turn, it died with that turn, mid-reply.
+
 ## 0.20.2
 
 - The buttons that run on Hisho's Core machine say `runs_on: core` (YAML read `on:` as true, so they still went to the sleeping workstation).
