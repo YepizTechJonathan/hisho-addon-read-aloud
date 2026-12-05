@@ -2211,9 +2211,12 @@ def voice_status():
 def status(outputs=None):
     """muted / reading / installed, the output in use (or that would be used) and any
     output in error, for the dashboard's Status button."""
-    outputs = sinks() if outputs is None else outputs
+    on_ha = reads_on_ha()
+    outputs = ([] if on_ha else sinks()) if outputs is None else outputs
     reading = bool(read_json(NOW))
     playing = (read_json(os.path.join(STATE, "output.json")) or {}) if reading and worker_pid() else {}
+    if on_ha:   # Home Assistant makes and plays the speech: no output or voice here
+        playing = {"output": "Home Assistant's read aloud speaker", "why": on_ha}
     if not playing:
         sink, why = pick_output(outputs, settings().get("fallback_output") or "", (), settings().get("output") or "")
         default = next((s["label"] for s in outputs if s["default"]), "default")
@@ -2221,7 +2224,7 @@ def status(outputs=None):
     return {"muted": os.path.exists(MUTE), "paused": os.path.exists(PAUSED), "reading": reading, "waiting": len(queued()), "opacity": opacity(),
             "output": playing.get("output"), "output_why": playing.get("why"),
             "outputs_in_error": [f"{s['label']}: {s['error'] or 'error'}" for s in outputs if s["state"] == "error"],
-            "voice": voice_status(),
+            "voice": "made by Home Assistant" if on_ha else voice_status(),
             "venv": os.path.exists(PY), "models": all(os.path.exists(f"{MODELS}/{f}")
                                                      for f in ("kokoro-v1.0.onnx", "voices-v1.0.bin"))}
 

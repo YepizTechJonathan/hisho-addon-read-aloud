@@ -75,32 +75,40 @@ requires:
 services: []
 checks: []
 
+# Buttons marked on: core run on Hisho's Core machine (Kihon), where forwarded replies are read on Home Assistant
+# (read_aloud.py forward ha); say-it there hands nothing to anyone. The others act on the workstation's reader window.
 actions:
   repeat:
     label: Repeat last run
-    run: bin/say-it --repeat
+    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    run: ~/.local/bin/say-it --repeat
     confirm: false
   stop:
     label: Stop reading
-    run: bin/say-it --stop
+    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    run: ~/.local/bin/say-it --stop
     confirm: false
   mute:
     label: Mute / unmute
-    run: bin/say-it --mute
+    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    run: ~/.local/bin/say-it --mute
     confirm: false
   skip:
     label: Skip to the next reply
-    run: bin/say-it --skip dashboard
+    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    run: ~/.local/bin/say-it --skip dashboard
     confirm: false
   pause:
     label: Pause / resume
-    run: bin/say-it --pause dashboard
+    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    run: ~/.local/bin/say-it --pause dashboard
     confirm: false
   name-thread:
     label: Name the thread being read
     params: [name]
     text: [name]                   # as on your Threads tab; wins over everything else
-    run: bin/say-it --name-thread {name}
+    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    run: ~/.local/bin/say-it --name-thread {name}
     confirm: false
   open-thread:
     label: Open thread being read
@@ -108,7 +116,8 @@ actions:
     confirm: false
   test:
     label: Test voice
-    run: bin/say-it --test
+    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    run: ~/.local/bin/say-it --test
     confirm: false
   opacity:
     label: Reader opacity (%)
@@ -117,7 +126,8 @@ actions:
     confirm: false
   status:
     label: Status
-    run: bin/say-it --status
+    on: core                       # where the replies are read (Kihon), even while the workstation sleeps
+    run: ~/.local/bin/say-it --status
     confirm: false
 
 links: []
