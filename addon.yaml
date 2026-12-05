@@ -13,7 +13,7 @@
 name: read-aloud
 title: Read aloud
 description: Claude's replies read aloud on your workstation, with a reader window that follows along.
-version: 0.20.0
+version: 0.20.1
 you_need:
   - "Nothing beyond Hisho on the workstation: Claude Code, PipeWire and about 600 MB of disk for the local voice"
   - "Optional: Hyprland (Omarchy) for the keys and the reader window"
@@ -165,7 +165,7 @@ help:
     say: "Always read on this output when it works: a PipeWire output name, such as dante_tx. Leave empty to follow the computer's default output. Set it when another app (a game stream) makes itself the default."
   quiet_while_playing:
     label: Quiet during karaoke (optional)
-    say: "Web address of a PiKaraoke, such as http://192.168.1.136:5555 (several: space-separated). While it plays a song, replies are not read aloud. Leave empty to always read."
+    say: "Web address of a PiKaraoke, such as http://192.0.2.10:5555 (several: space-separated). While it plays a song, replies are not read aloud. Leave empty to always read."
   fallback_output:
     label: Backup speaker (optional)
     say: "Where to play when the usual speaker is broken: a PipeWire output name. Leave empty and it picks one itself (a headset before a TV)."

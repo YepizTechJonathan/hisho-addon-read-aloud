@@ -337,7 +337,7 @@ def send(host, item):
 PERSONA = os.path.expanduser("~/Hisho/System/Config/Voice persona.md")
 MOODS = ("happy", "deadpan", "annoyed", "serious")
 STYLE_PROMPT = """Rewrite this message as natural spoken Japanese, the way the character below would say it out loud to
-Jonathan: casual, her manner and her little habits, but every fact, name and number kept exact (nothing added or
+the owner: casual, her manner and her little habits, but every fact, name and number kept exact (nothing added or
 dropped). No markdown, lists or links. Pick ONE mood for the whole message that fits it, one of [happy],
 [deadpan], [annoyed], [serious]. Write ONE Japanese sentence per line, as: [mood] the Japanese sentence ||| the
 same sentence in plain English. Answer with only the lines.
@@ -362,17 +362,17 @@ def japanese_voice(run=subprocess.run):
 
 
 def wants_japanese_style(conf=None, voice_check=japanese_voice):
-    """Setting japanese_style: true / false, or "auto" (default): only while the live voice speaks Japanese. Jonathan
+    """Setting japanese_style: true / false, or "auto" (default): only while the live voice speaks Japanese. The owner
     switched to an English voice and every reply was still rewritten into Japanese for it (2026-12-04)."""
     style = (conf or settings()).get("japanese_style", "auto")
     return voice_check() if style == "auto" else bool(style)
 
 
 def in_her_style(text, run=subprocess.run):
-    """The reply as Hisho's Japanese voice would say it (setting "japanese_style", Jonathan 2026-12-03: the
+    """The reply as Hisho's Japanese voice would say it (setting "japanese_style", the owner 2026-12-03: the
     machine translation read every message the same way; he wants her manner and moods). Claude rewrites the whole
     reply at once into her Japanese with one mood tag per line; each sentence keeps the tag, since the voice is
-    asked a sentence at a time. Its English rides along as ⟦...⟧ for the speaker screens' subtitles (Jonathan:
+    asked a sentence at a time. Its English rides along as ⟦...⟧ for the speaker screens' subtitles (the owner:
     "hear it in Japanese, read it like subtitles", and see the Japanese to practise reading); the voice never
     says it. None when Claude can't be asked: the reply is then read as it is."""
     try:
