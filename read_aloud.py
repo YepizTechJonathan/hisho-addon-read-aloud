@@ -57,6 +57,7 @@ DEFAULTS = {"voice": "af_heart", "speed": 100, "opacity": 90, "auto_open": True,
             "output": "", "fallback_output": "", "cpu_threads": "auto", "use_gpu": "auto", "low_priority": True,
             "screen_hides_reader": True, "quiet_while_playing": "", "japanese_style": False}
 LAST_THREAD = os.path.join(STATE, "last-thread")
+LAST_HA_THREAD = os.path.join(STATE, "last-ha-thread")   # the thread of the reply sent to Home Assistant last
 HA_TARGET = os.path.join(STATE, "ha-target")
 LIVE = os.path.join(STATE, "live")   # one file per session whose posts are read as they are posted   # forward's last Home Assistant target: repeat asks it
 PAUSED = os.path.join(STATE, "paused")
@@ -312,7 +313,8 @@ def send(host, item):
                 f.write(target)
             fd, path = tempfile.mkstemp(prefix="read-aloud-", suffix=".json")
             with os.fdopen(fd, "w") as f:
-                json.dump({"target": target, "source": item.get("source"), "segments": segs}, f)
+                json.dump({"target": target, "source": item.get("source"), "thread": item.get("thread"),
+                           "segments": segs}, f)
             # A Hisho thread's turn runs in its own systemd unit, which stops (killing everything in it) the moment
             # the turn ends: the reply was never said. Say it from a unit of its own there.
             own = ["systemd-run", "--user", "--quiet", "--collect", "--"] if hisho_thread() else []
@@ -389,6 +391,24 @@ def ha_say_reply(path):
     if settings().get("japanese_style") and segs:
         segs = [s["s"] for s in in_her_style(" ".join(segs)) or []] or segs
     info = ["--thread", item["source"]] if item.get("source") else []
+    # One reply at a time: replies from two threads at once each ran their own sentences in, and Home Assistant
+    # joined them into one mixed-up clip (2026-12-04). The lock holds the next reply until this one is all sent.
+    os.makedirs(STATE, exist_ok=True)
+    lock = open(os.path.join(STATE, "ha-say.lock"), "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    # "From: <thread>." when it comes from another thread than the reply before, as the reader does
+    key = item.get("thread") or item.get("source") or ""
+    try:
+        last = open(LAST_HA_THREAD).read()
+    except OSError:
+        last = ""
+    if key and key != last and segs and settings().get("announce_thread", True):
+        name = " ".join((thread_names().get(item.get("thread") or "") or item.get("source") or "").rstrip("…").split()[:10])
+        if name:
+            segs = [f"From: {name}.", *segs]
+    if key:
+        with open(LAST_HA_THREAD, "w") as f:
+            f.write(key)
     for i, text in enumerate(segs):
         more = ["--more"] if i < len(segs) - 1 else []
         try:

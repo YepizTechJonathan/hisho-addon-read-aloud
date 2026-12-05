@@ -1105,6 +1105,7 @@ def test_forward_to_ha_says_the_reply_through_hisho(tmp_path, monkeypatch):
     monkeypatch.setattr(ra, "NAMES", str(tmp_path / "names.json"))
     monkeypatch.setattr(ra, "STATE", str(tmp_path / "state"))
     monkeypatch.setattr(ra, "HA_TARGET", str(tmp_path / "state" / "ha-target"))
+    monkeypatch.setattr(ra, "LAST_HA_THREAD", str(tmp_path / "state" / "last-ha-thread"))
     ra.forward("souko,ha,kihon:ha", _thread_turn(tmp_path, ["It is fixed. Tests pass."]))
     assert calls[0].args[-1] == "~/.local/bin/say-it --queue"
     assert [c.args[-2:] for c in calls[1:]] == [["ha-say", c.args[-1]] for c in calls[1:]] and len(calls) == 3
@@ -1112,10 +1113,13 @@ def test_forward_to_ha_says_the_reply_through_hisho(tmp_path, monkeypatch):
     monkeypatch.setattr(ra.subprocess, "run", lambda args, **kw: said.append((args, kw["input"])))
     for c in calls[1:]:
         ra.ha_say_reply(c.args[-1])      # the reply, a sentence at a time, the last without --more
+    # a new thread is announced first, as the reader does; the same thread again (kihon:ha) is not
     assert said[0] == ([os.path.expanduser("~/.local/bin/hisho"), "home-assistant", "say", "--more", "--thread",
-                        "Fix the read aloud"], b"It is fixed.")
-    assert said[1][0][-2:] == ["--thread", "Fix the read aloud"] and "--more" not in said[1][0] and said[1][1] == b"Tests pass."
-    assert said[2][0][:5] == ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4"] and "kihon" in said[2][0]
+                        "Fix the read aloud"], b"From: Fix the read aloud.")
+    assert said[1][1] == b"It is fixed." and "--more" in said[1][0]
+    assert said[2][0][-2:] == ["--thread", "Fix the read aloud"] and "--more" not in said[2][0] and said[2][1] == b"Tests pass."
+    assert [s[1] for s in said[3:]] == [b"It is fixed.", b"Tests pass."]
+    assert said[3][0][:5] == ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4"] and "kihon" in said[3][0]
     assert open(ra.HA_TARGET).read() == "kihon:ha"          # repeat now asks Home Assistant
     calls.clear()
     assert ra.ha_repeat() and calls[0].args[-1] == "~/.local/bin/hisho home-assistant say --repeat"
