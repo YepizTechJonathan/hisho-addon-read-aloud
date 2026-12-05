@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.2
+
+- `japanese_style` is "auto" by default: replies are rewritten into Japanese only while Hisho's live voice speaks Japanese (switching to an English voice kept getting Japanese text).
+
 ## 0.19.1
 
 - With `japanese_style`, each Japanese sentence carries its English as ⟦...⟧ for the speaker screens (subtitles under the Japanese); the voice never says it.

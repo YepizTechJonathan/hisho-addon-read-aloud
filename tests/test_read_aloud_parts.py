@@ -1508,4 +1508,12 @@ def test_in_her_style_gives_up_quietly_so_the_reply_is_read_as_it_is():
         raise OSError("no claude here")
     assert ra.in_her_style("Hello.", run=broken) is None
     assert ra.in_her_style("Hello.", run=lambda cmd, **kw: types.SimpleNamespace(stdout="Sorry, I can't.")) is None
-    assert ra.DEFAULTS["japanese_style"] is False   # off unless asked for: replies read the way they always were
+    assert ra.DEFAULTS["japanese_style"] == "auto"   # only while the live voice speaks Japanese
+
+
+def test_japanese_style_follows_the_live_voice_unless_set():
+    assert ra.wants_japanese_style({"japanese_style": "auto"}, voice_check=lambda: True) is True
+    assert ra.wants_japanese_style({"japanese_style": "auto"}, voice_check=lambda: False) is False   # an English voice
+    assert ra.wants_japanese_style({"japanese_style": False}, voice_check=lambda: True) is False
+    assert ra.wants_japanese_style({"japanese_style": True}, voice_check=lambda: False) is True
+    assert ra.japanese_voice(run=lambda *a, **k: types.SimpleNamespace(stdout="True\n")) is True

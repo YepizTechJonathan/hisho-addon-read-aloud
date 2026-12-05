@@ -55,7 +55,7 @@ DEFAULTS = {"voice": "af_heart", "speed": 100, "opacity": 90, "auto_open": True,
             "key_mute": "SUPER + ALT + M", "key_reader": "SUPER + ALT + V", "key_open": "SUPER + ALT + O",
             "key_pause": "SUPER + ALT + P", "key_rename": "SUPER + ALT + N", "key_skip": "SUPER + ALT + J", "announce_thread": True, "auto_pause": True, "title_size": 2,
             "output": "", "fallback_output": "", "cpu_threads": "auto", "use_gpu": "auto", "low_priority": True,
-            "screen_hides_reader": True, "quiet_while_playing": "", "japanese_style": False}
+            "screen_hides_reader": True, "quiet_while_playing": "", "japanese_style": "auto"}
 LAST_THREAD = os.path.join(STATE, "last-thread")
 LAST_HA_THREAD = os.path.join(STATE, "last-ha-thread")   # the thread of the reply sent to Home Assistant last
 HA_TARGET = os.path.join(STATE, "ha-target")
@@ -349,6 +349,25 @@ The message:
 {text}"""
 
 
+def japanese_voice(run=subprocess.run):
+    """Whether Hisho's live voice speaks only Japanese (Hisho's own voice_settings.speaks_japanese). False when it
+    can't be asked."""
+    py = os.path.expanduser("~/code/hisho/.venv/bin/python")
+    try:
+        got = run([py, "-c", "from hisho.voice_settings import speaks_japanese as s; print(s())"],
+                  capture_output=True, text=True, timeout=20).stdout
+    except Exception:
+        return False
+    return got.strip() == "True"
+
+
+def wants_japanese_style(conf=None, voice_check=japanese_voice):
+    """Setting japanese_style: true / false, or "auto" (default): only while the live voice speaks Japanese. Jonathan
+    switched to an English voice and every reply was still rewritten into Japanese for it (2026-12-04)."""
+    style = (conf or settings()).get("japanese_style", "auto")
+    return voice_check() if style == "auto" else bool(style)
+
+
 def in_her_style(text, run=subprocess.run):
     """The reply as Hisho's Japanese voice would say it (setting "japanese_style", Jonathan 2026-12-03: the
     machine translation read every message the same way; he wants her manner and moods). Claude rewrites the whole
@@ -388,7 +407,7 @@ def ha_say_reply(path):
         except OSError:
             pass
     target, segs = item["target"], [s["s"] for s in item.get("segments") or [] if s.get("s", "").strip()]
-    if settings().get("japanese_style") and segs:
+    if segs and wants_japanese_style():
         segs = [s["s"] for s in in_her_style(" ".join(segs)) or []] or segs
     info = ["--thread", item["source"]] if item.get("source") else []
     # One reply at a time: replies from two threads at once each ran their own sentences in, and Home Assistant
