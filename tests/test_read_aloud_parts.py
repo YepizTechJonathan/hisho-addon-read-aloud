@@ -1544,3 +1544,10 @@ def test_keys_with_nothing_playing_here_work_on_the_machine_that_reads(tmp_path,
     monkeypatch.setattr(ra, "HA_TARGET", str(tmp_path / "ha-target"))
     open(ra.HA_TARGET, "w").write("ha")
     assert ra.reads_on_ha({**ra.DEFAULTS}) == "ha" and ra.relay_host({**ra.DEFAULTS}) == ""
+
+
+def test_ha_say_names_hisho_by_full_path():
+    # Kihon's reader runs in a systemd unit of its own, whose PATH lacks ~/.local/bin: a bare "hisho" was not found
+    # there, so every reply died at its first sentence (nothing heard, nothing on the screens)
+    assert ra.ha_say("ha", "--stop") == [os.path.expanduser("~/.local/bin/hisho"), "home-assistant", "say", "--stop"]
+    assert ra.ha_say("kihon:ha", "--stop")[0] == "ssh"

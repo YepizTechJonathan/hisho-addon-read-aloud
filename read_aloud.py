@@ -453,8 +453,8 @@ def outside(args):
 
 def ha_say(target, *extra):
     """The command that reads on Home Assistant's read aloud speaker for a forward target (ha / HOST:ha)."""
-    if target == "ha":
-        return ["hisho", "home-assistant", "say", *extra]
+    if target == "ha":   # full path: Kihon's reader runs in a unit of its own, whose PATH lacks ~/.local/bin
+        return outside(["hisho", "home-assistant", "say", *extra])
     return ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", target[:-3],
             " ".join(["~/.local/bin/hisho", "home-assistant", "say", *map(shlex.quote, extra)])]
 
@@ -1670,7 +1670,7 @@ def speaker_screens():
     target = settings().get("output") or ""
     if not (target == "ha" or target.endswith(":ha")):
         return []
-    cmd = (["hisho", "home-assistant", "screens"] if target == "ha" else
+    cmd = (outside(["hisho", "home-assistant", "screens"]) if target == "ha" else
            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=3", target[:-3], "~/.local/bin/hisho home-assistant screens"])
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL)

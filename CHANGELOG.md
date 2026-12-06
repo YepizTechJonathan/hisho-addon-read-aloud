@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.4
+
+- Kihon's reader calls hisho by its full path: in its own unit (0.20.3) the PATH lacks ~/.local/bin, so every reply stopped at its first sentence, with nothing heard and nothing on the speaker screens.
+
 ## 0.20.3
 
 - On Kihon the reader runs in a systemd unit of its own: started from a thread's turn, it died with that turn, mid-reply.
