@@ -1546,6 +1546,31 @@ def test_keys_with_nothing_playing_here_work_on_the_machine_that_reads(tmp_path,
     assert ra.reads_on_ha({**ra.DEFAULTS}) == "ha" and ra.relay_host({**ra.DEFAULTS}) == ""
 
 
+def test_the_mute_key_flips_the_reading_machine_not_this_one(tmp_path, monkeypatch):
+    """Souko's mute key toggled Souko's own switch and sent that to Kihon: with Kihon muted and Souko not, the key
+    sent "on" and Kihon stayed muted (2026-12-07). It now flips Kihon's switch and this machine follows."""
+    monkeypatch.setattr(ra, "settings", lambda: {**ra.DEFAULTS, "output": "kihon:ha"})
+    monkeypatch.setattr(ra, "STATE", str(tmp_path))
+    monkeypatch.setattr(ra, "MUTE", str(tmp_path / "muted"))
+    monkeypatch.setattr(ra, "notify", lambda *a, **k: None)
+    monkeypatch.setattr(ra, "stop", lambda *a, **k: False)
+    there, sent = {"muted": True}, []
+
+    def run(args, **kw):
+        cmd = args[-1]
+        sent.append(cmd)
+        if cmd.endswith("--status"):
+            return subprocess.CompletedProcess(args, 0, json.dumps(there), "")
+        there["muted"] = cmd.endswith(" on")
+        return subprocess.CompletedProcess(args, 0, "", "")
+    monkeypatch.setattr(ra.subprocess, "run", run)
+    monkeypatch.setattr(ra.sys, "argv", ["read_aloud.py", "mute"])
+    ra.main()   # Kihon muted, this machine not: the key unmutes Kihon
+    assert sent[-1] == "~/.local/bin/say-it --mute off" and not there["muted"] and not os.path.exists(ra.MUTE)
+    ra.main()   # pressed again: both muted
+    assert sent[-1] == "~/.local/bin/say-it --mute on" and there["muted"] and os.path.exists(ra.MUTE)
+
+
 def test_ha_say_names_hisho_by_full_path():
     # Kihon's reader runs in a systemd unit of its own, whose PATH lacks ~/.local/bin: a bare "hisho" was not found
     # there, so every reply died at its first sentence (nothing heard, nothing on the screens)

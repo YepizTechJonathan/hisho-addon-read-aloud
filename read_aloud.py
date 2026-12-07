@@ -2346,8 +2346,15 @@ def main():
             notify("Nothing to repeat yet")
     elif cmd == "mute":   # toggles; "on" / "off" sets it (how a workstation keeps relay_host() the same)
         want = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] in ("on", "off") else None
+        relayed = want is None and relay_host()
+        if relayed:   # the key flips what relay_host() reads by, not this machine's own switch (they can differ)
+            try:
+                want = "off" if json.loads(relay("--status") or "")["muted"] else "on"
+            except (ValueError, KeyError, TypeError):
+                pass
         if want == ("on" if os.path.exists(MUTE) else "off"):
-            pass
+            if relayed:
+                notify("Claude replies: muted" if want == "on" else "Claude replies: reading aloud ON")
         elif os.path.exists(MUTE):
             os.remove(MUTE)
             notify("Claude replies: reading aloud ON")
@@ -2356,7 +2363,8 @@ def main():
             open(MUTE, "w").close()
             stop("mute")
             notify("Claude replies: muted")
-        if want is None:
+        log(f"mute {'on' if os.path.exists(MUTE) else 'off'} by: {caller()}")
+        if relayed:
             relay("--mute", "on" if os.path.exists(MUTE) else "off")
     elif cmd == "say":
         if stop("read-selection key"):

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.5
+
+- The mute key (and Mute button) on a workstation whose output is HOST:ha flips the switch of HOST's reader, where the replies are read, and the workstation follows. Before, it flipped the workstation's own switch and sent that, so with Kihon muted and Souko not, Super + Alt + M sent "mute on" and Kihon stayed muted. Every mute or unmute is logged with who asked.
+
 ## 0.20.4
 
 - Kihon's reader calls hisho by its full path: in its own unit (0.20.3) the PATH lacks ~/.local/bin, so every reply stopped at its first sentence, with nothing heard and nothing on the speaker screens.
