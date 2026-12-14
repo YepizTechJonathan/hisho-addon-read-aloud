@@ -79,7 +79,7 @@ model (sha256-checked) are downloaded on install into `~/.local/share/hisho/read
 
 ## How to use
 
-Once installed, every Claude Code reply is read aloud. Keys (Hyprland): Super+Alt+T reads the highlighted text, R repeats, X stops, M mutes, V shows or hides the reader window, O opens the thread, P pauses (also with nothing playing: replies wait and resume reads them all; mute drops them), J skips to the next reply, C clears the queue (every reply waiting and the one being read are dropped and a pause ends, for after a long pause when you have read them yourself; also the **Clear the queue** button). Its page (**Add-ons > Read aloud**) sets the voice, speed, opacity and keys.
+Once installed, every Claude Code reply is read aloud. Keys (Hyprland): Super+Alt+T reads the highlighted text, R repeats, X stops, M turns read aloud on or off (where replies play on Home Assistant, the same switch as Home Assistant's read aloud switch), V shows or hides the reader window, O opens the thread, P pauses (also with nothing playing: replies wait and resume reads them all; mute drops them), J skips to the next reply, C clears the queue (every reply waiting and the one being read are dropped and a pause ends, for after a long pause when you have read them yourself; also the **Clear the queue** button). Its page (**Add-ons > Read aloud**) sets the voice, speed, opacity and keys.
 
 ### Replies from Claude on another machine
 

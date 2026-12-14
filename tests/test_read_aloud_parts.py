@@ -1595,3 +1595,41 @@ def test_clear_drops_every_reply_waiting_and_ends_the_pause(tmp_path, monkeypatc
     assert ra.queued() == [] and not (tmp_path / "held").exists() and not (tmp_path / "paused").exists()
     assert [i["source"] for i in ra.run_items()] == ["A"]   # nothing cleared comes back with Repeat
     assert ra.clear("test") == 0
+
+
+def test_the_switch_in_home_assistant_is_the_one_on_off_switch(monkeypatch):
+    """On the machine that reads on its own Home Assistant login, Home Assistant's read aloud switch decides: turned
+    on there, replies are read even if the mute was on (the owner turned it on and nothing was read, 2026-12-13);
+    turned off there, they are dropped. The mute key flips that same switch."""
+    switch = {"state": "on"}
+    asked: list = []
+
+    def run(cmd, **kw):
+        asked.append(cmd[-1])
+        if cmd[-1] in ("on", "off"):
+            switch["state"] = cmd[-1]
+        return types.SimpleNamespace(stdout=switch["state"] + "\n", returncode=0)
+
+    monkeypatch.setattr(ra.subprocess, "run", run)
+    monkeypatch.setattr(ra, "reads_on_ha", lambda conf=None: "ha")
+    open(ra.MUTE, "w").close()
+    assert ra.muted() is False and not os.path.exists(ra.MUTE)   # the switch is on: the stale mute goes
+    switch["state"] = "off"
+    open(ra.HELD, "w").write('{"message": "Old."}\n')
+    assert ra.muted() is True and os.path.exists(ra.MUTE) and not os.path.exists(ra.HELD)
+    assert ra.queue_item({"source": "A", "segments": [{"s": "Hello."}]}) is False
+    monkeypatch.setattr(ra, "notify", lambda *a, **k: None)
+    monkeypatch.setattr(ra, "relay_host", lambda conf=None: "")
+    monkeypatch.setattr(sys, "argv", ["read_aloud.py", "mute"])
+    ra.main()                                   # the mute key: on again, in Home Assistant
+    assert switch["state"] == "on" and asked[-1] == "on" and not ra.muted()
+    ra.main()
+    assert switch["state"] == "off" and ra.muted()
+
+
+def test_without_an_answer_from_home_assistant_the_mute_file_decides(monkeypatch):
+    monkeypatch.setattr(ra, "ha_switch", lambda want=None: None)
+    monkeypatch.setattr(ra, "reads_on_ha", lambda conf=None: "ha")
+    assert ra.muted() is False
+    open(ra.MUTE, "w").close()
+    assert ra.muted() is True

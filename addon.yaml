@@ -13,7 +13,7 @@
 name: read-aloud
 title: Read aloud
 description: Claude's replies read aloud on your workstation, with a reader window that follows along.
-version: 0.21.0
+version: 0.22.0
 you_need:
   - "Nothing beyond Hisho on the workstation: Claude Code, PipeWire and about 600 MB of disk for the local voice"
   - "Optional: Hyprland (Omarchy) for the keys and the reader window"
@@ -37,7 +37,7 @@ options:
   key_read: SUPER + ALT + T        # read the highlighted text (or clipboard); stops reading if it is
   key_repeat: SUPER + ALT + R
   key_stop: SUPER + ALT + X
-  key_mute: SUPER + ALT + M
+  key_mute: SUPER + ALT + M        # read aloud on / off (where replies play on Home Assistant: its read aloud switch)
   key_reader: SUPER + ALT + V      # open/close the reader window
   key_open: SUPER + ALT + O        # open the thread being read on claude.ai
   key_pause: SUPER + ALT + P       # pause / resume (resumes from the start of the paused sentence)

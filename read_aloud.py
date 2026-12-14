@@ -414,7 +414,7 @@ def ha_say_reply(path):
     if segs and wants_japanese_style():
         segs = in_her_style(" ".join(s["s"] for s in segs)) or segs
     if target == "ha":
-        if segs and not os.path.exists(MUTE):
+        if segs and not muted():
             enqueue({k: item[k] for k in ("source", "thread", "url", "asked") if item.get(k)} | {"segments": segs})
         return
     segs = [s["s"] for s in segs]
@@ -446,6 +446,45 @@ def ha_say_reply(path):
             pass
 
 
+def ha_switch(want=None, run=None):
+    """Read aloud's one on/off switch, kept in Home Assistant (Hisho's input_boolean.hisho_read_aloud), on the
+    machine that reads on its own Home Assistant login (Kihon): "on" / "off" after turning it on or off (want), or
+    None when it can't be asked. Before 2026-12-13 Hisho's mute and that switch were two: the owner turned the
+    switch on and nothing was read, because the mute had been on for two days."""
+    try:
+        got = (run or subprocess.run)(outside(["hisho", "home-assistant", "say", "--switch", *([want] if want else [])]),
+                  capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    state = (got.stdout or "").strip()
+    return state if state in ("on", "off") else None
+
+
+def muted():
+    """Muted: replies are dropped, not queued. Where the switch is in Home Assistant (ha_switch) it decides, and the
+    muted file follows it (for when Home Assistant doesn't answer); elsewhere the muted file alone."""
+    if reads_on_ha() == "ha" and (state := ha_switch()):
+        if (state == "off") != os.path.exists(MUTE):
+            set_mute_file(state == "off")
+        return state == "off"
+    return os.path.exists(MUTE)
+
+
+def set_mute_file(on):
+    if on:
+        os.makedirs(STATE, exist_ok=True)
+        open(MUTE, "w").close()
+        try:
+            os.remove(HELD)   # what Hisho held for a switched-off Home Assistant is dropped too, never read later
+        except OSError:
+            pass
+    else:
+        try:
+            os.remove(MUTE)
+        except OSError:
+            pass
+
+
 def outside(args):
     """A say command for a unit of its own: the full path of hisho (the user manager's PATH lacks ~/.local/bin)."""
     return [os.path.expanduser("~/.local/bin/hisho"), *args[1:]] if args and args[0] == "hisho" else list(args)
@@ -474,7 +513,7 @@ def ha_repeat():
 
 def queue_item(item):
     """A reply sent by forward from another machine: queued like this machine's own."""
-    if os.path.exists(MUTE) or not isinstance(item, dict):
+    if not isinstance(item, dict) or muted():
         return False
     segs = [s for s in item.get("segments") or [] if isinstance(s, dict) and isinstance(s.get("s"), str)]
     if not segs:
@@ -1086,6 +1125,7 @@ def relay(*args):
     return res.stdout.strip()
 
 
+SWITCH_EVERY = 3.0   # s between looks at the on/off switch in Home Assistant while reading
 HA_AHEAD = 8    # sentences queued in Home Assistant ahead of the one playing (made and joined while it plays)
 HA_RETRY = 90   # s a sentence is tried again while Home Assistant (or its voice) is coming back, before it is dropped
 
@@ -1562,6 +1602,21 @@ def worker():
         speaker = HASpeaker(on_ha) if on_ha else Speaker(conf.get("fallback_output") or "", conf.get("output") or "")
     except NoOutput:
         return no_output()
+    if on_ha == "ha":   # the switch turned off in Home Assistant: this run ends and what waits is dropped
+        def follow_switch():
+            while True:
+                time.sleep(SWITCH_EVERY)
+                if ha_switch() == "off":
+                    for path in queued():
+                        try:
+                            os.remove(path)
+                        except OSError:
+                            pass
+                    set_mute_file(True)
+                    log("switched off in Home Assistant: reading stopped, what waited dropped")
+                    os.kill(os.getpid(), signal.SIGTERM)
+                    return
+        threading.Thread(target=follow_switch, daemon=True).start()
     signal.signal(signal.SIGUSR1, lambda *_: speaker.cut())   # pause: silence at once
     signal.signal(signal.SIGUSR2, lambda *_: speaker.skip())  # skip: drop the rest of this reply
 
@@ -2251,7 +2306,7 @@ def status(outputs=None):
         sink, why = pick_output(outputs, settings().get("fallback_output") or "", (), settings().get("output") or "")
         default = next((s["label"] for s in outputs if s["default"]), "default")
         playing = {"output": sink["label"] if sink else (default if why != "none" else "none"), "why": why}
-    return {"muted": os.path.exists(MUTE), "paused": os.path.exists(PAUSED), "reading": reading, "waiting": len(queued()), "opacity": opacity(),
+    return {"muted": muted(), "paused": os.path.exists(PAUSED), "reading": reading, "waiting": len(queued()), "opacity": opacity(),
             "output": playing.get("output"), "output_why": playing.get("why"),
             "outputs_in_error": [f"{s['label']}: {s['error'] or 'error'}" for s in outputs if s["state"] == "error"],
             "voice": "made by Home Assistant" if on_ha else voice_status(),
@@ -2383,15 +2438,19 @@ def main():
                 want = "off" if json.loads(relay("--status") or "")["muted"] else "on"
             except (ValueError, KeyError, TypeError):
                 pass
-        if want == ("on" if os.path.exists(MUTE) else "off"):
+        now = muted()
+        if want == ("on" if now else "off"):
             if relayed:
                 notify("Claude replies: muted" if want == "on" else "Claude replies: reading aloud ON")
-        elif os.path.exists(MUTE):
-            os.remove(MUTE)
+        elif now:
+            set_mute_file(False)
+            if reads_on_ha() == "ha":
+                ha_switch("on")   # the one switch, in Home Assistant
             notify("Claude replies: reading aloud ON")
         else:
-            os.makedirs(STATE, exist_ok=True)
-            open(MUTE, "w").close()
+            set_mute_file(True)
+            if reads_on_ha() == "ha":
+                ha_switch("off")
             stop("mute")
             notify("Claude replies: muted")
         log(f"mute {'on' if os.path.exists(MUTE) else 'off'} by: {caller()}")

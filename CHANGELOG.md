@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.0
+
+- One on/off switch. On the machine that reads on its own Home Assistant login (Kihon), Home Assistant's read aloud switch is the switch: the mute key (Super + Alt + M, on every workstation) and the Mute button flip it, and flipping it in Home Assistant mutes or unmutes Hisho too (within seconds while reading: the run stops and what waited is dropped). Before, they were two switches, and turning the Home Assistant one on read nothing while the mute was still on. Off drops replies (what Hisho held is dropped too), it never saves a backlog.
+
 ## 0.21.0
 
 - Clear the queue: `say-it --clear`, Super + Alt + C and the **Clear the queue** button drop every reply waiting (also those Hisho holds while Home Assistant's read aloud switch is off), end the one being read and end a pause, so only new replies are read. Unlike Stop, nothing is kept for Repeat: after a long pause you have read them yourself. A workstation whose output is HOST:ha clears HOST's queue too. Logged with who asked.
