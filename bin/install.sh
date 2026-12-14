@@ -46,7 +46,7 @@ home = os.path.expanduser("~")
 
 # Settings for read_aloud.py
 keys = ["voice", "speed", "opacity", "auto_open", "screen_hides_reader", "announce_thread", "auto_pause", "title_size", "output", "fallback_output",
-        "cpu_threads", "use_gpu", "low_priority", "key_read", "key_repeat", "key_stop", "key_mute", "key_reader", "key_open", "key_pause", "key_rename", "key_skip"]
+        "cpu_threads", "use_gpu", "low_priority", "key_read", "key_repeat", "key_stop", "key_mute", "key_reader", "key_open", "key_pause", "key_rename", "key_skip", "key_clear"]
 conf = {}
 for k in keys:
     v = os.environ.get(f"HISHO_OPT_{k.upper()}")

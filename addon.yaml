@@ -13,7 +13,7 @@
 name: read-aloud
 title: Read aloud
 description: Claude's replies read aloud on your workstation, with a reader window that follows along.
-version: 0.20.5
+version: 0.21.0
 you_need:
   - "Nothing beyond Hisho on the workstation: Claude Code, PipeWire and about 600 MB of disk for the local voice"
   - "Optional: Hyprland (Omarchy) for the keys and the reader window"
@@ -43,6 +43,7 @@ options:
   key_pause: SUPER + ALT + P       # pause / resume (resumes from the start of the paused sentence)
   key_rename: SUPER + ALT + N      # rename the thread: the reader comes forward with the name to edit
   key_skip: SUPER + ALT + J        # skip to the next reply waiting (the skipped one stays for Repeat)
+  key_clear: SUPER + ALT + C       # clear the queue: drop every reply waiting and the one being read, end a pause
   kokoro_onnx: 0.4.7
 schema:
   voice: str
@@ -68,6 +69,7 @@ schema:
   key_pause: str
   key_rename: str
   key_skip: str
+  key_clear: str
   kokoro_onnx: str
 requires:
   commands: [python3, pw-cat, curl, sha256sum]
@@ -97,6 +99,11 @@ actions:
     label: Skip to the next reply
     runs_on: core                  # where the replies are read (Kihon), even while the workstation sleeps
     run: ~/.local/bin/say-it --skip dashboard
+    confirm: false
+  clear:
+    label: Clear the queue
+    runs_on: core                  # where the replies are read (Kihon), even while the workstation sleeps
+    run: ~/.local/bin/say-it --clear dashboard
     confirm: false
   pause:
     label: Pause / resume
@@ -205,6 +212,9 @@ help:
   key_skip:
     label: Key to skip
     say: "A keyboard shortcut, like SUPER + ALT + J: skips to the next waiting reply (the skipped one can still be repeated). Type none to have no key."
+  key_clear:
+    label: Key to clear the queue
+    say: "A keyboard shortcut, like SUPER + ALT + C: drops every reply waiting and the one being read, and ends a pause, so only new replies are read. Use it after a long pause when you have read them yourself. Type none to have no key."
   kokoro_onnx:
     label: Voice engine version
     say: "Which release of Kokoro, the voice program, is installed. Leave it as it is: changing it installs that release on the next install."

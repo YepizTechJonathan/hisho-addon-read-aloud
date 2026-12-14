@@ -77,6 +77,7 @@ def _never_the_real_reader(tmp_path_factory, monkeypatch):
         if isinstance(value, str) and (value == REAL_CONFIG or value == REAL_STATE or value.startswith(REAL_STATE + os.sep)):
             monkeypatch.setattr(ra, name, str(scratch / os.path.relpath(value, os.path.dirname(REAL_STATE))))
     monkeypatch.setattr(ra, "CONFIG", str(scratch / "config.json"))
+    monkeypatch.setattr(ra, "HELD", str(scratch / "read-aloud-held.jsonl"))   # Hisho's, next to the state folder
     os.makedirs(ra.QUEUE, exist_ok=True)
 
 
@@ -1576,3 +1577,21 @@ def test_ha_say_names_hisho_by_full_path():
     # there, so every reply died at its first sentence (nothing heard, nothing on the screens)
     assert ra.ha_say("ha", "--stop") == [os.path.expanduser("~/.local/bin/hisho"), "home-assistant", "say", "--stop"]
     assert ra.ha_say("kihon:ha", "--stop")[0] == "ssh"
+
+
+def test_clear_drops_every_reply_waiting_and_ends_the_pause(tmp_path, monkeypatch):
+    """After a long pause the owner has read the replies himself: Clear drops them all (also those Hisho holds while
+    Home Assistant's switch is off), keeps none for Repeat, and ends the pause so new replies are read."""
+    for name in ("QUEUE", "RUN", "PAUSED", "PIDFILE", "STATE", "HELD"):
+        monkeypatch.setattr(ra, name, str(tmp_path / name.lower()))
+    monkeypatch.setattr(ra.subprocess, "Popen", lambda *a, **k: None)
+    monkeypatch.setattr(ra, "notify", lambda *a, **k: None)
+    (tmp_path / "run").write_text(json.dumps({"source": "A", "segments": []}) + "\n")
+    (tmp_path / "paused").write_text("pause key")
+    for source in ("B", "C"):
+        ra.enqueue({"source": source, "segments": []})
+    (tmp_path / "held").write_text('{"message": "D."}\n{"message": "E."}\n')
+    assert ra.clear("test") == 4
+    assert ra.queued() == [] and not (tmp_path / "held").exists() and not (tmp_path / "paused").exists()
+    assert [i["source"] for i in ra.run_items()] == ["A"]   # nothing cleared comes back with Repeat
+    assert ra.clear("test") == 0

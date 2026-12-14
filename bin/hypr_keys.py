@@ -16,7 +16,7 @@ PREFIX = "Read aloud: "
 DEFAULTS = {"key_read": "SUPER + ALT + T", "key_repeat": "SUPER + ALT + R", "key_stop": "SUPER + ALT + X",
             "key_mute": "SUPER + ALT + M", "key_reader": "SUPER + ALT + V", "key_open": "SUPER + ALT + O",
             "key_pause": "SUPER + ALT + P", "key_rename": "SUPER + ALT + N",
-            "key_skip": "SUPER + ALT + J"}
+            "key_skip": "SUPER + ALT + J", "key_clear": "SUPER + ALT + C"}
 KEYS = [  # option, description, say-it argument
     ("key_read", "read selection (or stop)", ""),
     ("key_repeat", "repeat the last run", " --repeat"),
@@ -27,6 +27,7 @@ KEYS = [  # option, description, say-it argument
     ("key_pause", "pause / resume", " --pause"),
     ("key_rename", "rename the thread", " --rename"),
     ("key_skip", "skip to the next reply", " --skip"),
+    ("key_clear", "clear the queue", " --clear"),
 ]
 RULE = ('o.window({ class = "^org.omarchy.claude-reader$" }, '
         '{ float = true, pin = true, size = { 720, 420 }, no_initial_focus = true })')
@@ -81,7 +82,7 @@ def main():
         if combo(keys) in taken:
             refused.append(f"{keys} ({opt}) is already used for: {taken[combo(keys)]}")
             continue
-        if arg in (" --open-thread", " --pause", " --skip"):   # the key names itself in read-aloud.log
+        if arg in (" --open-thread", " --pause", " --skip", " --clear"):   # the key names itself in read-aloud.log
             arg += " " + "+".join(k.strip().capitalize() for k in keys.split("+")) + " key"
         lines.append(f'o.bind("{keys}", "{PREFIX}{desc}", "{SAY_IT}{arg}")')
         print(f"{keys}: {desc}")

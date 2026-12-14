@@ -60,6 +60,7 @@ in `~/.local/state/hisho/read-aloud/read-aloud.log` ("voice behind").
   - `key_pause` (str, default `SUPER + ALT + P`)
   - `key_rename` (str, default `SUPER + ALT + N`)
   - `key_skip` (str, default `SUPER + ALT + J`)
+  - `key_clear` (str, default `SUPER + ALT + C`)
   - `kokoro_onnx` (str, default `0.4.7`)
 
 ## How to install
@@ -78,7 +79,7 @@ model (sha256-checked) are downloaded on install into `~/.local/share/hisho/read
 
 ## How to use
 
-Once installed, every Claude Code reply is read aloud. Keys (Hyprland): Super+Alt+T reads the highlighted text, R repeats, X stops, M mutes, V shows or hides the reader window, O opens the thread, P pauses (also with nothing playing: replies wait and resume reads them all; mute drops them). Its page (**Add-ons > Read aloud**) sets the voice, speed, opacity and keys.
+Once installed, every Claude Code reply is read aloud. Keys (Hyprland): Super+Alt+T reads the highlighted text, R repeats, X stops, M mutes, V shows or hides the reader window, O opens the thread, P pauses (also with nothing playing: replies wait and resume reads them all; mute drops them), J skips to the next reply, C clears the queue (every reply waiting and the one being read are dropped and a pause ends, for after a long pause when you have read them yourself; also the **Clear the queue** button). Its page (**Add-ons > Read aloud**) sets the voice, speed, opacity and keys.
 
 ### Replies from Claude on another machine
 
@@ -105,8 +106,8 @@ With `output: ha` (or `HOST:ha`, through that machine's Hisho) the reader stays 
 keys) and each sentence plays on Home Assistant's read aloud speaker, set in the Hisho integration's options.
 
 `forward ha` instead reads the replies on Home Assistant's read aloud speaker from that machine itself (Kihon): its
-own reader (no window, no voice venv needed) sends them a sentence at a time, so pause, skip, stop and repeat work on
-them. A workstation whose output is `HOST:ha` hands its keys (pause, skip, stop, repeat, mute, open, name) to HOST's
+own reader (no window, no voice venv needed) sends them a sentence at a time, so pause, skip, clear, stop and repeat work on
+them. A workstation whose output is `HOST:ha` hands its keys (pause, skip, clear, stop, repeat, mute, open, name) to HOST's
 reader whenever it has nothing playing itself, over ssh to HOST's `~/.local/bin/say-it` (link it to `bin/say-it`
 there). Its dashboard buttons do the same while it is on.
 

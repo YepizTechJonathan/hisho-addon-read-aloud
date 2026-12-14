@@ -10,6 +10,7 @@
 #   say-it --name-thread NAME   name the thread being read (else the last one read)
 #   say-it --rename    bring the reader forward with its rename prompt
 #   say-it --skip      end the reply being read, go to the next one waiting
+#   say-it --clear     clear the queue: drop every reply waiting and the one being read, end a pause
 #   say-it --open      open the reader window (it also opens by itself when reading starts)
 #   say-it --opacity N reader window opacity, 20-100 (%)
 #   say-it --test      read a test sentence
@@ -17,7 +18,7 @@
 #   say-it --view      the reader itself (runs inside that window)
 #   say-it --queue     queue a reply sent from another machine (read_aloud.py forward, JSON on stdin)
 #   say-it --thread-url / --last-run   for another machine's keys (the thread's link; when the last run began)
-# A machine whose output is HOST:ha hands pause, skip, stop, repeat, mute, open and name to HOST's reader
+# A machine whose output is HOST:ha hands pause, skip, clear, stop, repeat, mute, open and name to HOST's reader
 # when it has nothing playing itself (Kihon reads every forwarded reply on Home Assistant).
 # Running plain say-it while it's speaking stops the speech.
 S="$(dirname "$(readlink -f "$0")")/../read_aloud.py"
@@ -44,6 +45,7 @@ case "$1" in
   --pause)   shift; exec python3 "$S" pause "$@" ;;
   --rename)  exec python3 "$S" rename ;;
   --skip)    shift; exec python3 "$S" skip "$@" ;;
+  --clear)   shift; exec python3 "$S" clear "$@" ;;
   --name-thread) shift; exec python3 "$S" name-thread "$@" ;;
   --open)    exec python3 "$S" open ;;
   --opacity) exec python3 "$S" opacity "$2" ;;

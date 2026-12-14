@@ -1246,6 +1246,33 @@ def skip(source=None):
     return True
 
 
+HELD = os.path.expanduser("~/.local/state/hisho/read-aloud-held.jsonl")   # held by Hisho while HA's switch is off
+
+
+def clear(source=None):
+    """Clear the queue: drop every reply waiting (also those Hisho holds while Home Assistant's read aloud switch is
+    off), end the one being read and end a pause, so only replies that come after are read. Unlike Stop, nothing is
+    kept for Repeat: after a long pause the owner had read them himself (2026-12-13). How many were dropped."""
+    dropped = 0
+    for path in queued():
+        try:
+            os.remove(path)
+            dropped += 1
+        except OSError:
+            pass
+    try:
+        with open(HELD, encoding="utf-8") as f:
+            dropped += sum(1 for line in f if line.strip())
+        os.remove(HELD)
+    except OSError:
+        pass
+    reading = stop("clear")   # the queue is empty now, so stop keeps nothing more for Repeat
+    log(f"queue cleared by: {source or caller()} ({dropped} waiting dropped{', and the one being read' if reading else ''})")
+    notify(f"Queue cleared: {dropped} repl{'y' if dropped == 1 else 'ies'} dropped" if dropped or reading
+           else "Nothing was waiting")
+    return dropped
+
+
 def unpause():
     try:
         os.remove(PAUSED)
@@ -2284,6 +2311,10 @@ def main():
         if not worker_pid() and relay("--skip", source) is not None:
             return   # the reply was being read there (relay_host)
         sys.exit(0 if skip(source) else 1)
+    elif cmd == "clear":
+        source = " ".join(sys.argv[2:]) or caller()
+        print(clear(source))
+        relay("--clear", source)   # and what relay_host() reads
     elif cmd == "pause":
         source = " ".join(sys.argv[2:]) or caller()
         if not worker_pid() and (got := relay("--pause", source)) in ("paused", "resumed"):

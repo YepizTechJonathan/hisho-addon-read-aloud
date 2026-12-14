@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.0
+
+- Clear the queue: `say-it --clear`, Super + Alt + C and the **Clear the queue** button drop every reply waiting (also those Hisho holds while Home Assistant's read aloud switch is off), end the one being read and end a pause, so only new replies are read. Unlike Stop, nothing is kept for Repeat: after a long pause you have read them yourself. A workstation whose output is HOST:ha clears HOST's queue too. Logged with who asked.
+
 ## 0.20.5
 
 - The mute key (and Mute button) on a workstation whose output is HOST:ha flips the switch of HOST's reader, where the replies are read, and the workstation follows. Before, it flipped the workstation's own switch and sent that, so with Kihon muted and Souko not, Super + Alt + M sent "mute on" and Kihon stayed muted. Every mute or unmute is logged with who asked.
